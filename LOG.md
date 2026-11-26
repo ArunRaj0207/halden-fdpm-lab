@@ -30,9 +30,11 @@
 - **Decision:** Replace it with a hosted free provider (OpenRouter) and Google Colab for any local-model work. n8n runs on demand with `npx` instead of Docker.
 - **Trade-off:** Lose offline bulk eval runs, so bulk runs must be spread across days to respect free-tier caps.
 
-### 5. Groq unavailable
+### 5. Groq not configured yet
 - **Symptom:** <describe exactly what failed: signup, key creation, or API calls>.
-- **Decision:** Use Gemini and OpenRouter instead. The pipeline calls providers through the OpenAI-compatible client, so a swap means changing a base URL, key and model name.
+- **Status:** Not configured. The Day 0 check passes without it.
+- **Decision:** Proceed with OpenRouter and Gemini for now. The pipeline calls providers through the OpenAI-compatible client, so adding Groq later means changing a base URL, key and model name.
+- **Why it matters:** Groq is the plan's primary high-volume provider, and OpenRouter's free cap is small (see limits below). Retry Groq before Week 3.
 - **Lesson:** Treat the LLM provider as a config value, never a hard dependency.
 
 ### 6. OpenRouter 404 (stale model name)
@@ -67,6 +69,25 @@
 - **Root cause:** <what turned out to be true>.
 - **Fix:** <port 6543 / hotspot / waiting / other>.
 - **Lesson:** Client networks block database ports. Test the port with `nc -vz` before debugging the app.
+
+### Free-tier limits (checked 2026-11-26)
+| Provider | Requests/min | Requests/day | Notes |
+| --- | --- | --- | --- |
+| OpenRouter (`openrouter/free`) | 20 | 50 | Router picks a random free model, so output varies |
+| Gemini (`<model name>`) | <RPM> | <RPD> | Source: ai.dev/rate-limit. Overload 503s seen on Day 0 |
+| Groq | not configured | not configured | Retry before Week 3 |
+
+**Planning impact:**
+- 50 requests/day on OpenRouter covers connectivity checks and small tests, but not bulk runs. Day 17 (50 tickets per provider), Day 22 (60 golden tickets) and Day 24 (300 tickets) cannot run on it alone.
+- Options: get Groq working, spread runs across several days, or cap each run and log how many requests remain.
+- Add a request counter to every LLM call from Day 3 onward, so I see the limit before the provider shows it to me.
+
+### Day 0 result
+- Passing: OpenRouter, DuckDB, Supabase. Gemini: <PASS after retry / failing on 503, retry later>.
+- Not configured: Groq.
+- Deferred: ngrok (Day 5), Node.js (Day 6), Bruno (Day 2).
+- Security check: `.env` is in `.gitignore` and absent from the published repo.
+- Biggest risk going into Week 1: the LLM request budget (50/day on OpenRouter). Week 1 itself needs no LLM calls, so there's time to fix this before Week 3.
 
 ### Day 0 result
 - Providers passing: OpenRouter, <Gemini if it recovered>, DuckDB, Supabase.
