@@ -8,3 +8,5 @@ data/raw/
 .DS_Store
 orientation/cache/
 orientation/GAP_MAP.md
+orientation/postings/*.txt
+!orientation/postings/11.txt
