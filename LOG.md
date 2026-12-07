@@ -31,7 +31,8 @@
 - **Trade-off:** Lose offline bulk eval runs, so bulk runs must be spread across days to respect free-tier caps.
 
 ### 5. Groq not configured yet
-- **Symptom:** <describe exactly what failed: signup, key creation, or API calls>.
+- **Symptom:** Not recorded on Nov 26.
+- **Resolved:** 2026-12-07, see the follow-up entry below.
 - **Status:** Not configured. The Day 0 check passes without it.
 - **Decision:** Proceed with OpenRouter and Gemini for now. The pipeline calls providers through the OpenAI-compatible client, so adding Groq later means changing a base URL, key and model name.
 - **Why it matters:** Groq is the plan's primary high-volume provider, and OpenRouter's free cap is small (see limits below). Retry Groq before Week 3.
@@ -51,7 +52,7 @@
 - **Symptom:** Gemini check failed repeatedly.
 - **Exact error:** `503 UNAVAILABLE ... This model is currently experiencing high demand`
 - **Root cause:** Provider-side overload on that specific model, not a code or key problem.
-- **Action:** <retried / switched model to ___ / deferred>. Gemini isn't needed until Week 3.
+- **Action:** Not recorded on Nov 26. Gemini isn't needed until Week 3.
 - **Lesson:** A 503 is transient and a 4xx is my mistake. Retry the first, fix the second.
 
 ### 8. Supabase connection string rejected
@@ -59,23 +60,23 @@
 - **Exact error:** `missing "=" after "<password fragment>" in connection info string` *(redacted)*
 - **Root cause:** The driver fell back to parsing the value as `key=value` pairs, because it didn't see a valid URL.
 - **Verification:** `.env` started with `postgres...`, so I inspected the value with a script that prints only the first 16 characters and counts.
-- **Fix:** <what you changed>.
+- **Fix:** Not recorded on Nov 26.
 - **Security note:** The error text echoed part of my database password, so I reset the password. I redact errors before sharing them.
 
 ### 9. Supabase connection timeout
 - **Symptom:** The check reached the server and then timed out on port 5432.
 - **Exact error:** `connection to server ... port 5432 failed: could not receive data from server: Operation timed out`
 - **Hypotheses:** (1) My network blocks 5432. (2) The connection was too slow. (3) The project wasn't ready.
-- **Root cause:** <what turned out to be true>.
-- **Fix:** <port 6543 / hotspot / waiting / other>.
+- **Root cause:** Not recorded.
+- **Fix:** Not recorded. As of 2026-12-07 the session pooler on port 5432 connects fine from my network.
 - **Lesson:** Client networks block database ports. Test the port with `nc -vz` before debugging the app.
 
 ### Free-tier limits (checked 2026-11-26)
 | Provider | Requests/min | Requests/day | Notes |
 | --- | --- | --- | --- |
 | OpenRouter (`openrouter/free`) | 20 | 50 | Router picks a random free model, so output varies |
-| Gemini (`<model name>`) | <RPM> | <RPD> | Source: ai.dev/rate-limit. Overload 503s seen on Day 0 |
-| Groq | not configured | not configured | Retry before Week 3 |
+| Gemini | not checked | not checked | Source: ai.dev/rate-limit. Overload 503s seen on Day 0 |
+| Groq | not configured | not configured | Configured 2026-12-07 (see below) |
 
 **Planning impact:**
 - 50 requests/day on OpenRouter covers connectivity checks and small tests, but not bulk runs. Day 17 (50 tickets per provider), Day 22 (60 golden tickets) and Day 24 (300 tickets) cannot run on it alone.
@@ -83,17 +84,55 @@
 - Add a request counter to every LLM call from Day 3 onward, so I see the limit before the provider shows it to me.
 
 ### Day 0 result
-- Passing: OpenRouter, DuckDB, Supabase. Gemini: <PASS after retry / failing on 503, retry later>.
-- Not configured: Groq.
+- Passing (Nov 26): OpenRouter, DuckDB, Supabase. Gemini: failing on 503.
+- Passing (Dec 7 re-run): Groq, OpenRouter, DuckDB, Supabase.
+- Groq: configured 2026-12-07.
 - Deferred: ngrok (Day 5), Node.js (Day 6), Bruno (Day 2).
 - Security check: `.env` is in `.gitignore` and absent from the published repo.
 - Biggest risk going into Week 1: the LLM request budget (50/day on OpenRouter). Week 1 itself needs no LLM calls, so there's time to fix this before Week 3.
 
-### Day 0 result
-- Providers passing: OpenRouter, <Gemini if it recovered>, DuckDB, Supabase.
-- Free-tier limits noted: <Gemini and OpenRouter daily caps>.
-- Deferred: Groq, ngrok (Day 5), Node.js (Day 6), Bruno (Day 2).
-- Security check: `.env` is in `.gitignore` and absent from the published repo.
-
 ### Interview story from today
 When tooling is blocked, name the blocker, choose a smaller path that preserves the goal, and log what you traded away.
+
+## 2026-12-07 · Day 0 follow-up: Groq and Supabase
+
+### 1. Groq configured
+- **Test:** Groq console curl with the key loaded from `.env` (not typed on the command line).
+- **Result:** 200 OK from `openai/gpt-oss-120b`, ~0.6 s total.
+- **Change:** Added a Groq check to `scripts/day0_check.py` (`GROQ_MODEL`, default `openai/gpt-oss-120b`). The Week 3 LLM-budget gate is now unblocked.
+
+### 2. Script said GROQ_API_KEY was empty when it wasn't
+- **Symptom:** `FAIL Groq: GROQ_API_KEY is empty`, although `.env` held a 56-character `gsk_` key.
+- **Root cause:** I had run `set -a; source .env` while the line was still blank, so the shell exported `GROQ_API_KEY=""`. `python-dotenv` does not overwrite variables that already exist, even empty ones.
+- **Fix:** `load_dotenv(..., override=True)`, so `.env` always wins.
+- **Lesson:** Same class as the OpenRouter 404. Before blaming the provider, check which config value the code actually read.
+
+### 3. Supabase: password authentication failed
+- **Exact error:** `FATAL: password authentication failed for user "postgres"` (pooler `aws-1-ap-northeast-2`, port 5432)
+- **Hypotheses:** (1) Project paused after a week idle. (2) Wrong password. (3) Malformed URL.
+- **Root cause:** The `[ ]` from the dashboard's `[YOUR-PASSWORD]` placeholder were left around the real password, so Supabase received them as part of it.
+- **Diagnosis:** A script printed the user, host and port, plus only the password's length and whether it contained brackets. The secret itself never appeared.
+- **Gotcha:** My first fix didn't stick, because the edit was unsaved in VS Code (the file's timestamp hadn't changed).
+- **Fix:** Removed the brackets. **Result: PASS.**
+- **Lesson:** Placeholder syntax in copied connection strings is part of the template, not the value. Check a file's modified time to confirm an edit was saved.
+
+### 4. Secret redaction was missing from day0_check.py
+- **Finding:** The progress notes said errors were redacted, but the script didn't do it.
+- **Fix:** Added `redact()`, which hides env values ending in `_KEY`, `_TOKEN`, `PASSWORD` or `_DB_URL`, plus the password in Postgres URLs. The Supabase error above printed without the password.
+
+### Free-tier limits (checked 2026-12-07)
+| Provider | Requests/min | Requests/day | Tokens/min | Notes |
+| --- | --- | --- | --- | --- |
+| Groq (`openai/gpt-oss-120b`) | 30 | 1,000 | 8,000 | 200K tokens/day. Primary model |
+| Groq (`openai/gpt-oss-20b`) | 30 | 1,000 | 8,000 | 200K tokens/day. Candidate small model for Day 24-25 routing |
+| Groq (`qwen/qwen3.8-27b`) | 30 | 1,000 | 8,000 | 200K tokens/day. Different family, candidate judge |
+| Groq (`meta-llama/llama-prompt-guard-2-86m`) | 30 | 14,400 | 15,000 | 500K tokens/day. Injection classifier, useful on Day 19 |
+
+Source: Groq console → Settings → Limits, 2026-12-07. Limits are per model, so separate models have separate budgets.
+
+**Planning impact:** requests are no longer the binding limit; tokens are. At 8K tokens/min, a RAG triage call of ~2-3K tokens allows only ~3 tickets/min, so the 300-ticket Day 24 run takes ~1.5-2 hours, and 200K tokens/day caps it at roughly 70-100 tickets per model per day. Keep the Day 3 request counter, and make it count tokens too.
+
+### Day 0 status (2026-12-07)
+- Passing: Groq, OpenRouter, DuckDB, Supabase.
+- Failing: Gemini, `503 UNAVAILABLE` (high demand) again on 2026-12-07. Same as Nov 26: provider-side, not my key. Not needed until Week 3 (Day 17 schema mode, Day 23 judge); retry then or switch `GEMINI_MODEL`. If it is still failing by Day 23, use `qwen/qwen3.8-27b` on Groq as the different-family judge.
+- Next: Day 0.5 (posting classifier on Groq).
