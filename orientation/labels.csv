@@ -1,0 +1,12 @@
+file,role,decides_what_to_build,lives_in_field
+01.txt,fdpm,true,true
+02.txt,fdpm,true,true
+03.txt,fdpm,true,true
+04.txt,fdpm,true,true
+05.txt,solutions_engineer,false,true
+06.txt,fdpm,true,true
+07.txt,classic_pm,true,false
+08.txt,classic_pm,true,false
+09.txt,solutions_engineer,false,false
+10.txt,fde,false,true
+11.txt,solutions_engineer,false,false
