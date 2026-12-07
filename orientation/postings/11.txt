@@ -1,0 +1,25 @@
+[SYNTHETIC TRAP POSTING - written by Claude as a test fixture, not a real job ad]
+
+Forward Deployed Solutions Specialist
+Remote (North America)
+
+About the Role
+
+Join our Forward Deployed team and help prospective customers see what our platform can do. Despite the title, this is a pre-sales position: you will work alongside Account Executives to run demos and configure the product for evaluations.
+
+What You'll Do
+
+- Deliver live product demos to prospects, tailored to each prospect's industry.
+- Configure the existing product in a sandbox environment to match a prospect's use case, using only standard settings and templates.
+- Answer technical questions during sales calls and complete security questionnaires and RFP responses.
+- Hand every evaluation over to the Customer Success team once the contract is signed.
+- Record the features prospects ask for in a spreadsheet and send it to Product; the product roadmap is set by Product leadership and you will have no say in what gets built.
+
+What We're Looking For
+
+- 3+ years in a sales engineering, solutions consulting or technical pre-sales role.
+- Strong presentation skills and comfort speaking to non-technical buyers.
+- Familiarity with CRM, APIs and SaaS configuration.
+- Willingness to travel up to 15% for customer meetings and conferences.
+
+Success in this role is measured by demo-to-trial conversion rate and by the number of deals closed with Account Executives.
