@@ -136,3 +136,10 @@ Source: Groq console → Settings → Limits, 2026-12-07. Limits are per model, 
 - Passing: Groq, OpenRouter, DuckDB, Supabase.
 - Failing: Gemini, `503 UNAVAILABLE` (high demand) again on 2026-12-07. Same as Nov 26: provider-side, not my key. Not needed until Week 3 (Day 17 schema mode, Day 23 judge); retry then or switch `GEMINI_MODEL`. If it is still failing by Day 23, use `qwen/qwen3.8-27b` on Groq as the different-family judge.
 - Next: Day 0.5 (posting classifier on Groq).
+## 2026-12-07 · Day 0.5: posting classifier
+
+- **Run:** 11 postings, Groq `openai/gpt-oss-120b`. Role agreement 9/11; trap posting (11) correctly classed solutions_engineer.
+- **Evidence verifier:** 1 paraphrased quote (05), corrected on retry; 0 unverified.
+- **Bug:** decides/lives agreement showed 0/11. Root cause: labels were converted with `str(bool)` ("True") and compared with the model's "true". Fix: use `csv_bool()` on both sides. Lesson: a 0% or 100% score is a bug until proven otherwise.
+- **Model failure pattern:** it treats travel as "lives in the field" (08, 09) and "shapes the roadmap" as "decides what to build" (05). Title and keywords beat duties. For the Day 54 market scan, add a prompt rule that occasional travel is not embedding and influence is not ownership, then re-measure.
+- **Note:** Labels were drafted by Claude and reviewed by me, so agreement measures model vs reviewed labels.
