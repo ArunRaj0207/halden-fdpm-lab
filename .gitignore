@@ -6,3 +6,4 @@ chroma/
 data/raw/
 
 .DS_Store
+orientation/cache/
