@@ -158,3 +158,26 @@ Source: Groq console → Settings → Limits, 2026-12-07. Limits are per model, 
   was treated as hard; added remote-fix and cancel paths plus close_reason.
   (2) Reopens too rare (1.6%); tuned to 7.6%. Stopped there: realistic enough.
 - Predictions: unique people 9500 vs 9,500; closed_at defects 500 vs 500 (2%).
+### Hour 1 verification (independent counts vs DATA_CARD.md)
+
+Script: `scripts/verify_day1.py` (DuckDB, every column read as text so type inference cannot hide defects).
+
+**Prediction before running:** the un-normalised duplicate count will find 0 of 500, because every duplicate stores its phone in a different format (+91-, leading 0, or a space), so as raw text no two rows match.
+
+| Check | Card | My query | Match? |
+| --- | --- | --- | --- |
+| Duplicate customer rows (phone normalised to last 10 digits) | 500 | 500 | Yes |
+| Duplicates, phone NOT normalised | n/a | **0** | n/a |
+| Null email | 300 | 300 | Yes |
+| Null serial_no | 480 | 480 | Yes |
+| purchase_date formats (DD/MM/YYYY / YYYY-MM-DD / DD-Mon-YY) | 4,011 / 3,926 / 4,063 | 4,011 / 3,926 / 4,063 | Yes |
+| Ticket status not in clean vocabulary | 2,500 | 2,500 | Yes |
+| closed_at before opened_at | 500 | 500 | Yes |
+| tech_notes containing a phone | 1,563 | 1,563 | Yes |
+| Event status values not clean | 10,652 | 10,652 | Yes |
+
+**Finding:** a naive `COUNT(DISTINCT phone)` finds 0 of the 500 duplicates, because every duplicate stores its phone in a different format. Without normalising first, Halden would report a clean customer base. Normalise before you count, then check the count against something independent.
+
+**Caveat:** all 9 checks match, but both the generator and these queries were written with AI help from the same spec, so they could share a blind spot. Day 8 re-tests duplicates against the `duplicate_pairs.csv` answer key and a hand-labelled sample.
+
+**What I learned:** Raw data looks clean and ready to work on. But it should always be sanitised. The un normalised count was zero but the actual duplicate count was 500. 
