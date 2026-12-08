@@ -143,3 +143,18 @@ Source: Groq console → Settings → Limits, 2026-12-07. Limits are per model, 
 - **Bug:** decides/lives agreement showed 0/11. Root cause: labels were converted with `str(bool)` ("True") and compared with the model's "true". Fix: use `csv_bool()` on both sides. Lesson: a 0% or 100% score is a bug until proven otherwise.
 - **Model failure pattern:** it treats travel as "lives in the field" (08, 09) and "shapes the roadmap" as "decides what to build" (05). Title and keywords beat duties. For the Day 54 market scan, add a prompt rule that occasional travel is not embedding and influence is not ownership, then re-measure.
 - **Note:** Labels were drafted by Claude and reviewed by me, so agreement measures model vs reviewed labels.
+- **Recording:** 59 s. To improve next time: <Pacing is slow, too many "eehhh"s gotta work on that>.
+
+## 2026-12-08 · Day 1: Halden dataset
+
+### Predictions (before running)
+1. If 5% of the 10,000 customers are duplicate people with phone variants, how many unique people are there?
+    The unique people should be around 9500. Because the rest of the 95% is unique excluding the duplicates
+2. What share of the 25,000 tickets will have closed_at before opened_at, and how many tickets is that? From the table, the share is 2% amounting to 500 tickets
+### Generation
+- 6 tables plus duplicate_pairs answer key; deterministic (md5 identical across runs).
+- Events: 119,017, avg 4.76 per ticket (Day 9's join-inflation bug will be ~4.8×, not 3.6×).
+- Three iterations on the plan: (1) closed share was 14% because the event target
+  was treated as hard; added remote-fix and cancel paths plus close_reason.
+  (2) Reopens too rare (1.6%); tuned to 7.6%. Stopped there: realistic enough.
+- Predictions: unique people 9500 vs 9,500; closed_at defects 500 vs 500 (2%).
