@@ -1,0 +1,24 @@
+meta {
+  name: 05 Tickets next page
+  type: http
+  seq: 5
+}
+
+docs {
+  Paste the next_cursor value from "04 Tickets first page" into the cursor param.
+}
+
+get {
+  url: {{baseUrl}}/v1/tickets?limit=5&cursor=PASTE_NEXT_CURSOR
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 5
+  cursor: PASTE_NEXT_CURSOR
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
