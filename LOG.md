@@ -204,4 +204,24 @@ Done.
 - Bug while testing: cursor pagination returned 400 "Invalid cursor". Root cause: copy-paste truncated the cursor in Bruno; a second attempt via terminal failed because bare `python3` is Apple's stub without Command Line Tools (Day 0 issue #3), so the cursor came back empty. Fix: extract it with `uv run python`. Lesson: when a token fails, check the exact bytes that were sent before blaming the server.
 - Also fixed: new tickets defaulted to status "OPEN", which is outside the 8-status vocabulary and would have polluted the answer key. Now "new".
 
-### Hour 2
+### Hour 2: offset-pagination bug
+
+**Setup:** page through 10,000 customers with page numbers (100 per page, newest first). After page 10, insert 50 new customers via a second API key. Server run with chaos off (CHAOS_500=0, CHAOS_503=0, LATENCY_MS=0), so only the pagination bug shows. Script: `week01-integrations/experiments/offset_bug.py`.
+
+**Predictions (before running):**
+1. Seen twice: 50. The new customers land on page 1 (newest first), pushing every existing record down 50 places, so page 11 starts with the last 50 records of page 10.
+2. Missed entirely: the 50 new customers. They land on pages already read, and the sync never goes back.
+3. Existing customers skipped: 0. Inserts only push records down. Deletes would push them up and silently skip real customers, which is the more dangerous case.
+
+**Results:**
+- Rows received: 10,050 · Distinct customers seen: 10,000
+- Seen twice: 50 · New customers never seen: 50 of 50
+- Predictions right? Yes, all three (no existing customer skipped).
+
+**Takeaway:** Offset pagination fails silently on data that changes during the sync: row count went up, so it looked complete, while every new record was missed. Detect by comparing distinct IDs with the source; fix by paging on a stable key (cursor or updated_since) instead of position.
+
+- **ADR-001 written** (`decisions/ADR-001-pagination.md`): cursor for the full copy, then `updated_since` with a 5-minute overlap for changes; upsert by `ticket_id`, keeping the highest `version`. Customers (page numbers only) get a distinct-count check against the server's total after every run.
+- **Learned:** I'd asked the API owner for a stable sort key and `updated_since`, which is right for ongoing syncs. For the one-off backfill of 2.1 million historical tickets, a snapshot export is the better ask (Day 3).
+
+### Day 2 status
+Done.
