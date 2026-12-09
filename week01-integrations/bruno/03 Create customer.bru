@@ -1,0 +1,26 @@
+meta {
+  name: 03 Create customer
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/customers
+  body: json
+  auth: none
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
+
+body:json {
+  {
+    "distributor_id": "DIST01",
+    "full_name": "Test Customer",
+    "phone": "9876500000",
+    "email": "test.customer@example.com",
+    "city": "Chennai",
+    "pincode": "600001"
+  }
+}
