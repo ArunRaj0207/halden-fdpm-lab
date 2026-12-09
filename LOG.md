@@ -225,3 +225,23 @@ Done.
 
 ### Day 2 status
 Done.
+
+## 2026-12-10 · Day 3: sync client that survives
+
+### Step 1: naive client
+**Prediction:** crashes around page 6–7 (1 in 7 requests fails, so ~7 requests on average before the first failure). Most likely error: 500 (twice as common as 503). 429 is unlikely to come first, since the client is almost certain to hit a random failure before its 30th request.
+
+**Result:** crashed on page 11 (10 pages, 1,000 tickets stored) with `httpx.HTTPStatusError: Server error '500 Internal Server Error'` from `raise_for_status()`.
+**Hypothesis:** a random server error (the mock's 10% CHAOS_500), not a bug in my client: the same request would likely succeed if retried. The client has no retry, so one transient failure kills the whole sync, and with no saved cursor a re-run starts from page 1.
+**Prediction check:** error type right; page later than my estimate of 6–7, but within the random range.
+
+### Step 2: retries with backoff
+**Prediction:** random 500/503s are now survived. The client still sends as fast as it can, so after ~30 requests (~30 s) it hits 429, which lasts ~30 s. Six retries wait at most ~31 s in total (~15 s on average), so it most likely exhausts its retries and crashes with a final 429 around page 30.
+
+**Result:** crashed on page 54 (5,300 tickets stored) with a final `429 Too Many Requests` after 6 attempts.
+- Survived 7 random errors (500 ×5, 503 ×2), each on the first retry. Retries fixed random failures.
+- First 429 burst at page 24 (~30 requests), survived only because the 5th random wait happened to be 11.8 s. Died at page 54 when the five random waits summed to only ~12 s.
+- **Root cause:** the client guesses how long to wait. The server says exactly how long in `X-RateLimit-Reset`, and the client ignores it. And it never slows down before hitting the limit.
+- **Prediction check:** right on the final error; first 429 came at page 24, earlier than my ~30, and the client got further (54) because survival is random.
+- **Also:** 5,300 tickets were stored, but a re-run starts from page 1. Needs a checkpoint (step 5).
+
