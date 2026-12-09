@@ -1,0 +1,19 @@
+meta {
+  name: 04 Tickets first page
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/tickets?limit=5
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 5
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
