@@ -1,0 +1,15 @@
+meta {
+  name: 08 Ticket not found (expect 404)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v1/tickets/TKT999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
