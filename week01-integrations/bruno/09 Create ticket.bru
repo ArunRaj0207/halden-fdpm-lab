@@ -1,0 +1,25 @@
+meta {
+  name: 09 Create ticket
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/tickets
+  body: json
+  auth: none
+}
+
+headers {
+  X-API-Key: {{apiKey}}
+}
+
+body:json {
+  {
+    "customer_id": "CUST00001",
+    "distributor_id": "DIST01",
+    "priority": "high",
+    "issue_category": "gas_leak",
+    "tech_notes": "cust says cooling nahi ho raha"
+  }
+}
