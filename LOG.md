@@ -181,3 +181,15 @@ Script: `scripts/verify_day1.py` (DuckDB, every column read as text so type infe
 **Caveat:** all 9 checks match, but both the generator and these queries were written with AI help from the same spec, so they could share a blind spot. Day 8 re-tests duplicates against the `duplicate_pairs.csv` answer key and a hand-labelled sample.
 
 **What I learned:** Raw data looks clean and ready to work on. But it should always be sanitised. The un normalised count was zero but the actual duplicate count was 500. 
+
+### Hour 2: context diagram and data ownership
+
+- **Artifacts:** `decisions/day01-context.png` (C4 Level 1) and `decisions/day01-data-ownership.md`.
+- **Key finding:** three systems create customers (CRM, distributor DMS, call centre) with no shared ID or phone format. This is the root cause of the 500 duplicate customers.
+- **Ownership decisions:** CRM owns customers and registrations; DMS owns technicians. Ticket ownership is split: CRM until assignment, then DMS for field-work fields.
+- **Conflict found:** with the DMS owning ticket status but syncing nightly, a customer can be told a status that is up to a day old, and a nightly file could overwrite a newer agent update. Proposed fix: version check plus an "as of" timestamp (Day 5 pattern). Not yet validated with the client.
+- **Diagram review:** first version missed that Finance Excel is two-way (agents read goodwill exceptions from it) and didn't mark which systems create customers. Fixed in v2. Known gaps: no frequency on CRM, WhatsApp and finance arrows; no legend.
+- **Small bug:** saving the PNG as `decisions/day01-context.png` from a Mac save dialog created a file called `decisions:day01-context.png` in the repo root. macOS treats `/` in a file name as part of the name. Pick the folder in the dialog instead.
+
+### Day 1 status
+Done.
