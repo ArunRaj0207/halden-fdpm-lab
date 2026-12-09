@@ -193,3 +193,15 @@ Script: `scripts/verify_day1.py` (DuckDB, every column read as text so type infe
 
 ### Day 1 status
 Done.
+
+## 2026-12-09 · Day 2: hostile mock CRM API
+
+### Prediction (before building)
+- **Question:** with random 500s on 10% of requests, what's the chance a no-retry client syncs all 25,000 tickets (250 pages) with zero errors?
+- **My answer:** ~0%. Each page succeeds 90% of the time, so all 250 succeed with probability 0.9^250 ≈ 4 × 10⁻¹² (about 1 in 280 billion). Adding 503s at 5% makes it worse (0.85^250). And the 30 requests/min rate limit guarantees 429s for any client that doesn't throttle itself.
+- **Takeaway:** small per-request failure rates compound into near-certain failure over a long job. Retries and throttling are mandatory. Day 3 tests this.
+### Build
+- Bug while testing: cursor pagination returned 400 "Invalid cursor". Root cause: copy-paste truncated the cursor in Bruno; a second attempt via terminal failed because bare `python3` is Apple's stub without Command Line Tools (Day 0 issue #3), so the cursor came back empty. Fix: extract it with `uv run python`. Lesson: when a token fails, check the exact bytes that were sent before blaming the server.
+- Also fixed: new tickets defaulted to status "OPEN", which is outside the 8-status vocabulary and would have polluted the answer key. Now "new".
+
+### Hour 2
