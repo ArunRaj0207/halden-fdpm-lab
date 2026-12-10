@@ -245,3 +245,16 @@ Done.
 - **Prediction check:** right on the final error; first 429 came at page 24, earlier than my ~30, and the client got further (54) because survival is random.
 - **Also:** 5,300 tickets were stored, but a re-run starts from page 1. Needs a checkpoint (step 5).
 
+### Steps 3 + 4: obey server waits, throttle to 25/min
+**Prediction:**
+1. Finishes. Throttling doesn't speed it up (the rate limit caps throughput either way); it removes the gamble of random waits during 429 bursts.
+2. ~11.5 min (250 pages × 1.15 for retries ≈ 288 requests ÷ 25/min), a bit more for re-reads.
+3. More than 250 pages, ~255–265: ~120 tickets/min change during a ~12 min sync, and changed tickets jump past the cursor, so ~700 already-read tickets get read again. COUNT(*) still 25,000 because of the version upsert.
+
+**Result:** full sync completed: 258 pages in 12.1 min, 25,743 rows received, COUNT(*) = COUNT(DISTINCT ticket_id) = 25,000.
+- Retries: 500 ×27, 503 ×10 (~12.5% of ~295 requests), all survived. **Zero 429s**: throttling at 25/min prevented them entirely.
+- 743 tickets re-read because they changed mid-sync and jumped past the cursor; the version upsert stored each once.
+- Token wait 320 s (~5 of 12 min): the cost of never being refused.
+- **Prediction check:** all three right (finished; 12.1 vs ~11.5 min; 258 pages vs 255–265; 743 re-reads vs ~700).
+- **Lesson:** retries handle random failure; only throttling handles a rate limit. Obeying the server's wait headers stops the client from gambling.
+
