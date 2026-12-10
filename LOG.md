@@ -274,3 +274,6 @@ Done.
 - Clean sync with `--full`: 258 pages, 12.5 min, 25,000 tickets, reconciliation OK.
 - Test B repeated on an empty table: server killed at page 51 → client now reports `ConnectError: Connection refused` (proxy bypassed via 127.0.0.1). Resumed after page 50, finished with no error, but **reconciliation FAILED: missing 1,225 tickets**, exit code 1. Silent loss is now a loud failure.
 - **Lesson:** a checkpoint makes a sync resumable, not correct. Any time the source can be rolled back (backup restore, failover), verify the result against the source. Count check is the cheap first defence; it catches missing rows but not swapped ones (an ID or checksum comparison would).
+### Step 6: LLM budget counter
+- `src/halden_fdpm_lab/llm_budget.py`: per-provider, per-day request and token counter in `data/llm_usage.duckdb`, with limits from Day 0 (OpenRouter 50/day; Groq gpt-oss 1,000 req and 200K tokens/day). `check()` refuses a call that would exceed the daily limit; demo refused the 51st OpenRouter request.
+- Per-minute limits recorded but not enforced (pacing belongs in a token bucket, as in the sync client). 80% warning not yet seen; verify in Week 3.
