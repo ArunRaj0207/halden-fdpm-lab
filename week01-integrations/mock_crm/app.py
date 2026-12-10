@@ -19,6 +19,9 @@ Env vars (read once at startup; .env is NOT read):
     CHAOS_500      probability of a random 500  default 0.10
     CHAOS_503      probability of a random 503  default 0.05 (Retry-After: 3)
     LATENCY_MS     "min-max" or "n" ms delay    default "50-2000"
+    CHAOS_HANG     probability that POST /v1/tickets saves the ticket and THEN
+                   hangs before replying                default 0.05 (Day 4)
+    HANG_S         how long that hang lasts, seconds    default 30
 
 Order of checks per request (GET /health skips all of them):
     log wrapper -> auth (401) -> rate limit (429) -> latency -> chaos (500/503) -> handler
@@ -96,6 +99,11 @@ API_KEYS = {
 CHAOS_500 = _prob("CHAOS_500", 0.10)
 CHAOS_503 = _prob("CHAOS_503", 0.05)
 LATENCY_MIN_MS, LATENCY_MAX_MS = _latency_range(os.environ.get("LATENCY_MS", "50-2000"))
+CHAOS_HANG = _prob("CHAOS_HANG", 0.05)
+try:
+    HANG_S = max(0.0, float(os.environ.get("HANG_S", "30")))
+except ValueError:
+    raise RuntimeError(f"HANG_S must be a number of seconds, got {os.environ.get('HANG_S')!r}")
 
 log = logging.getLogger("mock_crm")
 if not log.handlers:
@@ -206,8 +214,10 @@ async def churn_loop() -> None:
 async def lifespan(_: FastAPI):
     load_data()
     log.info(
-        "mock_crm ready: keys=%d chaos_500=%.2f chaos_503=%.2f latency=%d-%dms",
+        "mock_crm ready: keys=%d chaos_500=%.2f chaos_503=%.2f latency=%d-%dms "
+        "chaos_hang=%.2f hang=%.0fs",
         len(API_KEYS), CHAOS_500, CHAOS_503, LATENCY_MIN_MS, LATENCY_MAX_MS,
+        CHAOS_HANG, HANG_S,
     )
     task = asyncio.create_task(churn_loop())
     try:
@@ -438,4 +448,10 @@ async def create_ticket(body: TicketIn):
         )
         return rows_as_dicts(c.execute("SELECT * FROM service_tickets WHERE ticket_id = ?", [tid]))[0]
 
-    return await db(q)
+    row = await db(q)
+    # Partial failure (Day 4): the ticket is already saved. Now go quiet, so a
+    # client with a shorter timeout gives up without learning that it worked.
+    if random.random() < CHAOS_HANG:
+        log.info("CHAOS_HANG: %s saved, hanging %.0fs before replying", row["ticket_id"], HANG_S)
+        await asyncio.sleep(HANG_S)
+    return row
