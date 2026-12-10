@@ -284,3 +284,37 @@ Done.
 
 ### Day 3 status
 Done.
+
+## 2026-12-10 · Day 4: idempotency under partial failure
+
+### Step 1: predictions (before building)
+**Setup:** 500 ticket creates. Chaos as on Day 3 (10% 500s, 5% 503s), plus 5% of creates save the ticket and then hang 30 s. Client times out at 10 s, retries up to 6 times, throttled to 25/min.
+
+| # | Question | My answer | Verdict |
+| --- | --- | --- | --- |
+| 1 | When a request times out, did the create happen? | Yes, it happened; the client just wasn't told. | **Wrong.** |
+| 2 | Which failures create a duplicate when retried: 500, 503, 429, timeout? | 429 | **Wrong.** |
+| 3 | How many duplicates after 500 creates? | 25 (5% of 500, one extra ticket per hang) | **Right.** |
+| 4 | Would the Day 3 count check catch them? | No. Each duplicate is a separate record, so the count mismatch is 0. | **Right conclusion, reason incomplete.** |
+
+**Corrections:**
+1. **Unknown.** A timeout means no reply, not no action. The request may never have arrived, may have failed before saving, or may have saved with the reply lost. The client can't tell these apart, so it must assume the create *might* have happened.
+2. **Only the timeout.** The mock rejects 429s (rate-limit check) and its 500/503s (chaos) before the handler runs, so nothing is saved and a retry is safe. Real-world caveat: a 500 can come *after* a commit (e.g. the response serialiser crashes), so a real client treats 500 as "maybe happened" too. Only clear refusals (400, 401, 429) are safe to retry blindly.
+3. **~26, range ~20-30.** 5% of 500 is 25, with a binomial spread of about ±5, plus ~1 more because a retry can itself save-and-hang and create a third copy.
+4. **The duplicates are in the source.** The server really holds ~525 new tickets and the sync copies them faithfully, so local and server counts agree. Reconciliation proves the copy matches the source, not that the source is right. Catch it with the client's own ledger (meant 500, server has 525) or a natural-key check (same customer + issue within minutes, Day 8).
+
+**Lesson so far:** "did it happen?" has three answers: yes, no, unknown. Retry logic must be safe for "unknown".
+
+### Step 3: duplicates
+**Built:** `CHAOS_HANG` in the mock (5% of `POST /v1/tickets` save the ticket, then hang 30 s before replying) and `week01-integrations/create_client.py` (Day 3 retry policy, 10 s timeout, 6 attempts; each create labelled `day4 <run> #<n>` in tech_notes).
+
+**Smoke test (20 creates, run 231720):**
+- Client's view: 20 intended, 20 "created", 0 gave up. Retries: 500 ×3, ReadTimeout ×1.
+- Server's view: 25,000 → 25,021 (+21). 20 distinct creates found, 0 missing, 1 duplicated: `#0011`, 2 copies.
+- The 3 random 500s created nothing extra (they fire before the save). Only the timeout duplicated.
+
+**Trace of #0011:**
+- **Server:** saved the ticket, then hung for 30 s. As far as it knew, the create had succeeded.
+- **Client:** heard nothing for 10 s, got a `ReadTimeout`, and treated it like any other transient failure. It retried, the retry succeeded, and it recorded one ticket.
+- **Result:** two tickets for one complaint. The client's summary said "20 of 20 created", so no client-side check would have noticed. Only the server's count showed it.
+- **Why the retry was reasonable but wrong:** retrying a timeout is right for a read (Day 3) and for a create that never arrived. The client can't tell "never arrived" from "saved, reply lost", and the retry policy assumed the first.
