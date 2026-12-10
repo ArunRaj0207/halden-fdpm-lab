@@ -258,3 +258,19 @@ Done.
 - **Prediction check:** all three right (finished; 12.1 vs ~11.5 min; 258 pages vs 255–265; 743 re-reads vs ~700).
 - **Lesson:** retries handle random failure; only throttling handles a rate limit. Obeying the server's wait headers stops the client from gambling.
 
+### Step 5: checkpoint and resume
+**Prediction:**
+1. Second run starts at ~page 101: the first page not fully committed (100 if Ctrl+C lands mid-request), never page 1.
+2. COUNT(*) still 25,000. Updates during the run change versions, not ticket_ids, and the upsert replaces them; only newly created tickets would raise the count.
+
+**Test A (kill the client at page 100):** re-run printed "resuming from checkpoint after page 100" and continued at 101. Final: COUNT(*) = 25,000, COUNT(DISTINCT) = 25,000, pages = 258 (same as an uninterrupted run, so the kill cost 0 extra pages). Second run: 158 pages, 8.1 min. Client obeyed a 503's Retry-After (waited 3.5 s).
+
+**Test B (kill the server, restart, resume):** resumed after page 49 and finished with no error, but COUNT(*) = 17,041: 7,959 tickets (32%) silently missing.
+- **Root cause:** the mock keeps data in memory, so the restart rolled every ticket back to its original updated_at. After hours of churn, most tickets had moved past the cursor; after the rollback, ~8,000 landed behind the saved cursor and were never read. Real-world equivalent: source restored from backup or failed over to a stale replica, which invalidates checkpoints.
+- **My first test was invalid:** --reset kept test A's tickets, so the count showed 25,000 and hid the loss. Fixed by testing on an empty table.
+- **Fix:** reconcile local count against the server after every sync; mismatch → alert and full re-sync.
+- **Side finding:** the 503s while the server was down came from a local proxy (http_proxy=127.0.0.1:3128), because no_proxy lists 127.0.0.1 but not "localhost". Client now uses 127.0.0.1.
+**Fix verified (2026-12-10):**
+- Clean sync with `--full`: 258 pages, 12.5 min, 25,000 tickets, reconciliation OK.
+- Test B repeated on an empty table: server killed at page 51 → client now reports `ConnectError: Connection refused` (proxy bypassed via 127.0.0.1). Resumed after page 50, finished with no error, but **reconciliation FAILED: missing 1,225 tickets**, exit code 1. Silent loss is now a loud failure.
+- **Lesson:** a checkpoint makes a sync resumable, not correct. Any time the source can be rolled back (backup restore, failover), verify the result against the source. Count check is the cheap first defence; it catches missing rows but not swapped ones (an ID or checksum comparison would).
