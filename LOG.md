@@ -277,3 +277,10 @@ Done.
 ### Step 6: LLM budget counter
 - `src/halden_fdpm_lab/llm_budget.py`: per-provider, per-day request and token counter in `data/llm_usage.duckdb`, with limits from Day 0 (OpenRouter 50/day; Groq gpt-oss 1,000 req and 200K tokens/day). `check()` refuses a call that would exceed the daily limit; demo refused the 51st OpenRouter request.
 - Per-minute limits recorded but not enforced (pacing belongs in a token bucket, as in the sync client). 80% warning not yet seen; verify in Week 3.
+
+### Hour 2: backfill plan
+- `decisions/day03-backfill-plan.md`: primary = one-time bulk export over SFTP (point-in-time, so no drift or rollback risk); fallback = off-hours API over 2-3 nights; pilot starts on the last 90 days via API (~1 hour) without waiting.
+- Used measured numbers (~21 pages/min → ~17 h for 2.1M) instead of the 11.7 h estimate.
+
+### Day 3 status
+Done.
