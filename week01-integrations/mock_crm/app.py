@@ -23,6 +23,11 @@ Env vars (read once at startup; .env is NOT read):
                    hangs before replying                default 0.05 (Day 4)
     HANG_S         how long that hang lasts, seconds    default 30
 
+Idempotency (Day 4): POST /v1/tickets accepts an optional Idempotency-Key
+header. Same key + same body -> the stored response, 200, Idempotent-Replayed:
+true, nothing created. Same key + different body -> 422. Keys live in memory
+for 24 hours and, like everything else here, vanish on restart.
+
 Order of checks per request (GET /health skips all of them):
     log wrapper -> auth (401) -> rate limit (429) -> latency -> chaos (500/503) -> handler
 """
@@ -32,6 +37,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hashlib
+import json
 import logging
 import math
 import os
@@ -46,7 +53,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import duckdb
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -68,6 +75,7 @@ RATE_WINDOW_S = 60.0     # rolling window
 MAX_PAGE = 100
 CHURN_EVERY_S = 10
 CHURN_COUNT = 20
+IDEMPOTENCY_TTL_S = 24 * 60 * 60
 
 
 def _prob(name: str, default: float) -> float:
@@ -432,9 +440,36 @@ async def get_ticket(ticket_id: str):
     return rows[0]
 
 
+# key -> (sha256 of the request body, the 201 response body, created_at monotonic).
+# Read and written only inside db() calls, so db_lock guards it too: check-then-
+# create is one atomic step, and two racing requests with one key can't both create.
+_idempotency: dict[str, tuple[str, dict[str, Any], float]] = {}
+
+
+def _body_hash(body: TicketIn) -> str:
+    # Hash the parsed body in a canonical form (sorted keys, defaults filled in),
+    # so the same request sent with different whitespace or key order still matches.
+    canonical = json.dumps(body.model_dump(), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 @app.post("/v1/tickets", status_code=201)
-async def create_ticket(body: TicketIn):
+async def create_ticket(
+    body: TicketIn,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+):
+    body_hash = _body_hash(body) if idempotency_key else None
+
     def q(c):
+        # Returns (outcome, row): "created", "replay" or "conflict".
+        if idempotency_key:
+            hit = _idempotency.get(idempotency_key)
+            if hit and time.monotonic() - hit[2] < IDEMPOTENCY_TTL_S:
+                stored_hash, stored_row, _ = hit
+                if stored_hash != body_hash:
+                    return "conflict", None
+                return "replay", stored_row
+            # Unknown or expired key: fall through and create.
         tid = _next_id(c, "service_tickets", "ticket_id", "TKT", 6)
         ts = now_ts()
         c.execute(
@@ -446,9 +481,20 @@ async def create_ticket(body: TicketIn):
              body.status, body.priority, ts, ts, body.technician_id,
              body.issue_category, body.tech_notes],
         )
-        return rows_as_dicts(c.execute("SELECT * FROM service_tickets WHERE ticket_id = ?", [tid]))[0]
+        row = rows_as_dicts(c.execute("SELECT * FROM service_tickets WHERE ticket_id = ?", [tid]))[0]
+        if idempotency_key:
+            # Same locked step as the insert, and BEFORE the hang below, so a
+            # retry arriving while this request is still hanging finds the result.
+            _idempotency[idempotency_key] = (body_hash, row, time.monotonic())
+        return "created", row
 
-    row = await db(q)
+    outcome, row = await db(q)
+    if outcome == "conflict":
+        raise HTTPException(422, "Idempotency-Key reused with a different request body")
+    if outcome == "replay":
+        log.info("IDEMPOTENT REPLAY key=%s -> %s", idempotency_key[:8], row["ticket_id"])
+        return JSONResponse(row, status_code=200, headers={"Idempotent-Replayed": "true"})
+
     # Partial failure (Day 4): the ticket is already saved. Now go quiet, so a
     # client with a shorter timeout gives up without learning that it worked.
     if random.random() < CHAOS_HANG:
