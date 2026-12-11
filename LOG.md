@@ -305,7 +305,7 @@ Done.
 
 **Lesson so far:** "did it happen?" has three answers: yes, no, unknown. Retry logic must be safe for "unknown".
 
-### Step 3: duplicates
+### Step 2: duplicates (build + 20-create smoke test)
 **Built:** `CHAOS_HANG` in the mock (5% of `POST /v1/tickets` save the ticket, then hang 30 s before replying) and `week01-integrations/create_client.py` (Day 3 retry policy, 10 s timeout, 6 attempts; each create labelled `day4 <run> #<n>` in tech_notes).
 
 **Smoke test (20 creates, run 231720):**
@@ -318,3 +318,36 @@ Done.
 - **Client:** heard nothing for 10 s, got a `ReadTimeout`, and treated it like any other transient failure. It retried, the retry succeeded, and it recorded one ticket.
 - **Result:** two tickets for one complaint. The client's summary said "20 of 20 created", so no client-side check would have noticed. Only the server's count showed it.
 - **Why the retry was reasonable but wrong:** retrying a timeout is right for a read (Day 3) and for a create that never arrived. The client can't tell "never arrived" from "saved, reply lost", and the retry policy assumed the first.
+
+### Step 2 (cont.): full run (500 creates, no idempotency)
+- Client's view: 500 created, 0 gave up. Retries: 500 ×58, 503 ×40, ReadTimeout ×36.
+- Server's view: +536 tickets (25,021 → 25,557). 36 creates saved twice; 0 missing.
+- **36 timeouts = 36 duplicates, one each.** 500s and 503s caused none, because the mock rejects them before saving. A timeout means "saved, but no reply".
+- Prediction (25) vs actual (36): ~536 save attempts (retries included) × 5% ≈ 27; 36 is within random variation.
+- **Lesson:** the client reported total success while the server held 36 duplicates. You can't tell from the client side whether a timed-out create happened, so retrying writes is unsafe without idempotency.
+
+### Steps 3-4: predictions (100 creates, CHAOS_HANG=0.2)
+| Mode | My answer | Corrected |
+| --- | --- | --- |
+| No key | ~25 duplicates | ✓ ~25: 20 hangs + retries that hang again (~4 + ~1) |
+| Random key per attempt | fewer | ✗ same as no key (~25): a key that changes every attempt is never seen twice |
+| Business key | 0 | ✓ 0 duplicates, ~25 server replays |
+| Same batch re-run | as many as requested | ✗ 0 new: all 100 keys already stored → 100 replays. Unless the server restarted (in-memory keys) or >24 h passed (expiry) |
+
+### Steps 3-4: results (100 creates each, CHAOS_HANG=0.2, one server session)
+| Run | Mode | Predicted | Actual | Server tickets | Time |
+| --- | --- | --- | --- | --- | --- |
+| 1 | No key | ~25 extra | 15 extra across 12 creates (3 had 3 copies) | 25,000 → 25,115 | 8.1 min |
+| 2 | Random key per attempt | ~25 extra (corrected) | 18 extra across 14 creates (18 ReadTimeouts; one create had 4 copies) | 25,115 → 25,233 | 8.6 min |
+| 3 | Business key, batch-A | 0 extra, ~25 replays | 0 extra, 19 replays (19 ReadTimeouts) | 25,233 → 25,333 | 9.3 min |
+| 4 | Same batch re-run | 0 new, 100 replays | 0 new, 100 replays | 25,333 → 25,333 | 5.9 min |
+
+- **Extra tickets = timeouts, every time.** Run 1: 15 ReadTimeouts, 15 extra tickets. 500s and 503s added nothing, as on Step 2. A create with 3 copies is one whose retry hung too.
+- **Run 1 was a low draw, not a broken setting.** 15 of 115 saves hung (13%). Expected ~23 ± 4 at 20%, ~6 at the default 5%, so the setting took.
+- **A random key per attempt protected nothing.** Run 2: 18 ReadTimeouts, 18 extra tickets, as bad as no key. Each retry carried a key the server had never seen, so it was a brand-new create. Where the key is made matters more than having one.
+- **Business key: replays = timeouts.** Run 3 had 19 ReadTimeouts and exactly 19 replays. Every timed-out create was retried with the same key, found already saved, and returned without creating anything.
+- **Re-sending a whole batch is safe.** Run 4 sent all 100 again: 100 replays, 0 new tickets. Caveat: keys live in server memory for 24 h; a server restart or expiry would turn the re-run into 100 new tickets.
+- **Run 4 was faster (5.9 vs ~9 min)** with no ReadTimeouts at all: a replay returns before the hang, so only first-time creates can hang.
+- **Visible without the server count:** in run 1 the ticket IDs skip (#0017 = TKT025018, #0018 = TKT025021). The skipped IDs are the copies the client never heard about.
+
+**Lesson:** an idempotency key only works if it identifies the *intended action* and stays the same across every retry and every re-run. Make it once, from business fields, outside the retry loop. A key made per attempt is just noise.
