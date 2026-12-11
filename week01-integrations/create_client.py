@@ -1,24 +1,41 @@
-"""Day 4, step 2: create N tickets with the Day 3 retry policy. Deliberately naive.
+"""Day 4: create N tickets with the Day 3 retry policy, with or without idempotency keys.
 
 Same retry rules as sync_client.py: timeouts, transport errors, 429 and 5xx are
 retried with server-told waits or exponential backoff, throttled to 25/min.
 That policy was safe for GETs. This script tests whether it is safe for POSTs.
 
-Each create carries a marker in tech_notes, "day4 <run_id> #<n>", so the
-verify step can count how many tickets the server holds for each intended create.
+Each create carries a marker in tech_notes so the verify step can count how
+many tickets the server holds for each intended create.
+
+--key-mode (sends an Idempotency-Key header):
+    none              no key (step 3: the duplicates baseline)
+    uuid-per-attempt  a fresh uuid4 on EVERY attempt, retries included. Wrong on
+                      purpose: the server sees each retry as a new request.
+    business          sha256("<batch>|DIST05|not_cooling|<n>"), computed once per
+                      logical create, outside the retry loop. Re-running the same
+                      --batch reuses the same keys, so a re-sent batch creates nothing.
+
+Markers: "day4 <run_id> #<n>" in none/uuid modes (one run), "day4 <batch> #<n>"
+in business mode (the body must be identical across runs for the server's body
+hash to match). Business mode counts duplicates across ALL runs of the batch.
 
 Run from the repo root (server running with default chaos, incl. CHAOS_HANG):
 
     uv run python week01-integrations/create_client.py            # 500 creates, ~23 min
     uv run python week01-integrations/create_client.py --count 20 # smoke test
+    uv run python week01-integrations/create_client.py --key-mode business --batch batch-A
 
 Exit code 1 if the server holds more (or fewer) tickets than intended.
 """
 import argparse
+import hashlib
+import json
 import sys
+import uuid
 import time
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import httpx
 from tenacity import (
@@ -35,8 +52,14 @@ TIMEOUT_S = 10.0       # shorter than the server's 30 s hang, on purpose
 MAX_ATTEMPTS = 6
 RATE_PER_MIN = 25
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
+DISTRIBUTOR = "DIST05"
+ISSUE = "not_cooling"
+# business mode: first start time per batch, so verify can read back every run's
+# tickets. Gitignored; delete it after restarting the server (which forgets everything).
+BATCH_STATE = Path(__file__).parent / ".day04_batches.json"
 
 retry_counts: Counter[str] = Counter()
+replays = 0  # responses with Idempotent-Replayed: true
 backoff = wait_random_exponential(multiplier=1, max=16)
 
 
@@ -102,11 +125,36 @@ def _log_retry(state) -> None:
     before_sleep=_log_retry,
     reraise=True,
 )
-def create_ticket(client: httpx.Client, body: dict) -> dict:
+def create_ticket(client: httpx.Client, body: dict, key_mode: str,
+                  business_key: str | None) -> dict:
+    global replays
     bucket.acquire()
-    resp = client.post("/v1/tickets", json=body)
+    headers = {}
+    if key_mode == "uuid-per-attempt":
+        headers["Idempotency-Key"] = str(uuid.uuid4())  # inside the retry: new key every attempt
+    elif key_mode == "business":
+        headers["Idempotency-Key"] = business_key       # same key on every attempt
+    resp = client.post("/v1/tickets", json=body, headers=headers)
     resp.raise_for_status()
+    if resp.headers.get("Idempotent-Replayed", "").lower() == "true":
+        replays += 1
     return resp.json()
+
+
+def business_key(batch: str, n: int) -> str:
+    return hashlib.sha256(f"{batch}|{DISTRIBUTOR}|{ISSUE}|{n}".encode()).hexdigest()
+
+
+def batch_since(batch: str, run_since: str) -> str:
+    """Earliest start time recorded for this batch (recording this run if first)."""
+    try:
+        state = json.loads(BATCH_STATE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        state = {}
+    first = min(state.get(batch, run_since), run_since)
+    state[batch] = first
+    BATCH_STATE.write_text(json.dumps(state, indent=2) + "\n")
+    return first
 
 
 def server_ticket_count(client: httpx.Client) -> int:
@@ -149,30 +197,41 @@ def tickets_per_marker(client: httpx.Client, since: str, prefix: str) -> Counter
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Create N tickets with naive retries.")
+    parser = argparse.ArgumentParser(description="Create N tickets, optionally with idempotency keys.")
     parser.add_argument("--count", type=int, default=500)
+    parser.add_argument("--key-mode", choices=["none", "uuid-per-attempt", "business"],
+                        default="none")
+    parser.add_argument("--batch", default="batch-A",
+                        help="business mode: fixed batch name; re-running it reuses its keys")
     args = parser.parse_args()
 
     run_id = datetime.now().strftime("%H%M%S")
-    prefix = f"day4 {run_id} #"
     since = (datetime.now() - timedelta(seconds=5)).strftime(TS_FORMAT)
+    if args.key_mode == "business":
+        prefix = f"day4 {args.batch} #"
+        since = batch_since(args.batch, since)  # read back earlier runs of the batch too
+    else:
+        prefix = f"day4 {run_id} #"
     started = time.monotonic()
 
     client = httpx.Client(base_url=BASE_URL, headers={"X-API-Key": API_KEY},
                           timeout=httpx.Timeout(TIMEOUT_S))
     before = server_ticket_count(client)
-    print(f"run {run_id}: server holds {before} tickets; creating {args.count}")
+    print(f"run {run_id}: key-mode {args.key_mode}"
+          + (f", batch {args.batch}" if args.key_mode == "business" else "")
+          + f"; server holds {before} tickets; creating {args.count}")
 
     ok, failed = 0, []
     for n in range(1, args.count + 1):
         body = {
             "customer_id": f"CUST{(n % 9000) + 1:05d}",
-            "distributor_id": "DIST05",
-            "issue_category": "not_cooling",
+            "distributor_id": DISTRIBUTOR,
+            "issue_category": ISSUE,
             "tech_notes": f"{prefix}{n:04d}",
         }
+        key = business_key(args.batch, n) if args.key_mode == "business" else None  # once per create
         try:
-            t = create_ticket(client, body)
+            t = create_ticket(client, body, args.key_mode, key)
             ok += 1
             print(f"create #{n:04d}: {t['ticket_id']}")
         except (httpx.HTTPError, RetryError) as exc:
@@ -184,10 +243,13 @@ def main() -> None:
     print("\n--- client's view ---")
     print(f"intended {args.count}, client believes created {ok}, gave up on {len(failed)}")
     print("retries: " + (", ".join(f"{k}={v}" for k, v in retry_counts.most_common()) or "none"))
+    print(f"server replays: {replays}")
 
     print("\n--- server's view ---")
     print(f"server tickets: {before} -> {after} (+{new})")
-    print("reading tickets changed during the run to count each marker...")
+    scope = (f"every run of batch {args.batch} since {since}" if args.key_mode == "business"
+             else "this run")
+    print(f"reading tickets changed since {since} to count each marker ({scope})...")
     per_marker = tickets_per_marker(client, since, prefix)
     dupes = {m: c for m, c in per_marker.items() if c > 1}
     missing = args.count - len(per_marker)
