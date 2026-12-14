@@ -358,3 +358,62 @@ Done.
 
 ### Day 4 status
 Done. Next: Day 5, webhooks that lie.
+## 2026-12-14 · Day 5: webhooks that lie
+
+**Setup:** emitter in the mock (HMAC-signed `ticket.updated` events, 10 s timeout, 3 retries reusing `event_id`), naive receiver on 127.0.0.1:8001 (no signature check, no dedupe, no version check; one "WhatsApp message" row per event), `compare.py` checks receiver vs server. Kept everything local: no ngrok, because a public tunnel into a work laptop needs employer approval.
+
+### Predictions (naive receiver)
+| Failure | My prediction | Detail |
+| --- | --- | --- |
+| a. Every event delivered twice | Status fine, messages doubled | Setting the same status twice is harmless; the side effect (customer message) is not |
+| b. Out of order | Final status wrong | An older event arriving last overwrites a newer status (closed → in_progress) |
+| c. 5% bad signatures | Nothing visible, security hole | Test events carry real data, so statuses look fine; a real forged event would be applied the same way |
+| d. Handler takes 12 s, sender times out at 10 s | Duplicates and a growing backlog | Each event applied up to 4 times, and the sender still records it as failed; one worker at ~47 s per event can't keep up |
+
+### Results (naive receiver)
+Each test: fresh receiver database, churn off (`CHURN_EVERY_S=0`), API chaos off, one failure dial at a time. `compare.py` checks receiver vs server; `/admin/webhook_stats` gives the sender's view.
+
+| Test | Events / tickets | Sender's view | Status differs | Version behind | Messages | Duplicate messages |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0. Baseline | 200 / 40 | 200 delivered | 0 | 0 | 200 | 0 |
+| a. Every event twice | 200 / 40 | 400 delivered | 0 | 0 | 400 | 200 |
+| b. Shuffle 5 | 200 / 40 | 200 delivered | 0 | 0 | 200 | 0 |
+| b2. Shuffle 20 | 200 / 5 | 200 delivered | **4 of 5** | 4 | 200 | 0 |
+| c. 5% bad signatures | 200 / 40 | 200 delivered, **13 bad-sig accepted** | 0 | 0 | 200 | 0 |
+| d. Handler 12 s | 10 / 5 | **0 delivered, 10 dead** (40 attempts, 30 retries) | 0 | 0 | 40 | 30 |
+
+**What each test showed:**
+- **Baseline:** clean (0 differences, exactly 1 message per event), so later results come from the failure under test.
+- **(a) Duplicates:** data correct, every customer messaged twice. Only counting messages per `event_id` showed it; a status check passed. Matched prediction.
+- **(b) Out of order:** the first run (buffer 5, 40 tickets) showed 0 mismatches. The shuffle was confirmed on, but mixing 5 events across 40 tickets rarely put a ticket's *last* event behind an older one: a test that can barely fail proves nothing. Re-run stronger (buffer 20, 5 tickets): **4 of 5 tickets wrong** with every event delivered once and no errors. TKT019770: server "closed", receiver "new". TKT023453: server "assigned" (reopened), receiver "closed", so no technician would be sent. Every wrong ticket held a lower version than the server. Matched prediction.
+- **(c) Bad signatures:** `compare.py` fully clean, yet 13 events with invalid signatures were accepted. No data check can detect a forged event; only signature verification can. Matched prediction.
+- **(d) Slow handler:** sender and receiver disagree completely. Sender: 0 delivered, 10 dead, so it would raise an alarm or disable the endpoint. Receiver: applied every attempt, 40 messages for 10 changes. 10 events took ~8 min (one worker, ~47 s per event). A snapshot 20 s in showed 9 of 10 changes not yet received and the one seen ticket already behind the server (closed v10 vs new v11). Matched prediction.
+
+**Mistakes in my process:**
+- Checked `queue_size` on `/health`, which doesn't report it; the right endpoint is `/admin/webhook_stats`. Results still valid (every event's messages arrived before comparing).
+- Ran `compare.py` for (d) before delivery finished; the tool's "deliveries still pending" warning flagged it.
+- Started a second receiver on a database another receiver already held: DuckDB allows one writer per file ("Conflicting lock is held", PID shown). Stopped the old one first.
+
+### Summary: what the naive receiver gets wrong
+| Failure | What broke | Visible in a status check? | Fix |
+| --- | --- | --- | --- |
+| a. Duplicates | Customer messaged twice | No | Skip `event_id`s already processed |
+| b. Out of order | Final status wrong (4 of 5) | Yes | Apply only if version is higher than stored |
+| c. Bad signatures | Forged events accepted | No | Verify HMAC signature; reject timestamps older than 5 min |
+| d. Slow handler | Duplicates ×4; sender marks every event failed | No | Reply `202` at once, save to an inbox table, process afterwards |
+
+**Lesson:** only one of the four failures shows up as wrong data. The other three (doubled messages, forged events, a sender convinced you're down) are only visible in events and side effects, so a webhook receiver needs checks on those, not just on final state.
+
+**Next:** build receiver v2 with all four fixes, then the Day 5 deliverable: 1,000 events with every failure on at once, and the receiver must match the server exactly.
+
+### Fixes: receiver v2
+- `webhooks/receiver_v2.py`: verify HMAC + 300 s timestamp window (generic 401, reason logged only); save to an inbox keyed by event_id (ON CONFLICT DO NOTHING) and reply 202 at once; background worker applies an event only if its version is higher, and sends a message only when it applies.
+- **Test d2 (12 s handler, 10 events):** sender 10 delivered, 0 dead (v1: 0 delivered, 10 dead); 10 messages (v1: 40). Trade-off: the receiver answers instantly but its data lags until the inbox drains (~2 min here). Ran compare.py too early once; it showed 3 tickets behind until the inbox emptied.
+
+### Deliverable: all failures at once (v2)
+Dials: duplicates on, shuffle 20, 5% bad signatures. Emit ran 4 times by accident → 4,000 events, 8,000 deliveries, 391 tickets.
+- Sender: 8,421 attempts, 8,000 delivered, 421 retries = 421 bad-signature attempts (5.0%), **0 dead**.
+- Receiver vs server: **0 status differences, 0 versions behind or ahead, 0 duplicate messages** (3,922 messages, 3,922 distinct events).
+- ~78 stale events skipped by the version check, so no customer was sent an out-of-date status.
+- **Lesson:** each fix maps to one failure: signature → forgeries, inbox key → duplicates, version check → ordering, 202 + worker → timeouts. Rejecting a bad signature (instead of a silent 200) let the sender retry, so no genuine event was lost.
+- **Known gap:** an event that always fails in the worker loops forever and blocks the queue. Needs an attempt cap and a dead-letter table (ADR-003).
