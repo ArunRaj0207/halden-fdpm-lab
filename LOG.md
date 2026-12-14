@@ -143,7 +143,7 @@ Source: Groq console → Settings → Limits, 2026-12-07. Limits are per model, 
 - **Bug:** decides/lives agreement showed 0/11. Root cause: labels were converted with `str(bool)` ("True") and compared with the model's "true". Fix: use `csv_bool()` on both sides. Lesson: a 0% or 100% score is a bug until proven otherwise.
 - **Model failure pattern:** it treats travel as "lives in the field" (08, 09) and "shapes the roadmap" as "decides what to build" (05). Title and keywords beat duties. For the Day 54 market scan, add a prompt rule that occasional travel is not embedding and influence is not ownership, then re-measure.
 - **Note:** Labels were drafted by Claude and reviewed by me, so agreement measures model vs reviewed labels.
-- **Recording:** 59 s. To improve next time: <Pacing is slow, too many "eehhh"s gotta work on that>.
+- **Recording:** 59 s. To improve next time: pacing is slow, too many "eehhh"s; work on that.
 
 ## 2026-12-08 · Day 1: Halden dataset
 
@@ -351,3 +351,11 @@ Done.
 - **Visible without the server count:** in run 1 the ticket IDs skip (#0017 = TKT025018, #0018 = TKT025021). The skipped IDs are the copies the client never heard about.
 
 **Lesson:** an idempotency key only works if it identifies the *intended action* and stays the same across every retry and every re-run. Make it once, from business fields, outside the retry loop. A key made per attempt is just noise.
+
+### Hour 2: ADR-002
+- `decisions/ADR-002-idempotency.md`: key = distributor_id + DMS job ID (not invoice + issue, which would swallow a genuine repeat complaint); permanent, stored on the ticket as a unique column in the database; same key + different content → reject a create (exception queue), accept an update only if newer.
+- Stress-tested the create-vs-update rule and added guards 4a-4d: identity check (a reused job ID must not overwrite another customer's ticket), row-level timestamps for "newer", insert-and-let-the-constraint-decide (no check-then-act race), updates limited to DMS-owned fields.
+- Promise to the client: at-least-once delivery + idempotent processing = effectively once. Never "exactly once".
+
+### Day 4 status
+Done. Next: Day 5, webhooks that lie.
