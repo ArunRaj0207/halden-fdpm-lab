@@ -22,13 +22,33 @@ Env vars (read once at startup; .env is NOT read):
     CHAOS_HANG     probability that POST /v1/tickets saves the ticket and THEN
                    hangs before replying                default 0.05 (Day 4)
     HANG_S         how long that hang lasts, seconds    default 30
+    CHURN_EVERY_S  seconds between churn rounds, 0 = off  default 10 (Day 5)
+
+Webhooks (Day 5): every status change (churn or POST /admin/emit) becomes a
+ticket.updated event, POSTed by one background sender, in order, to:
+    WEBHOOK_URL     default "http://127.0.0.1:8001/webhooks/halden"
+    WEBHOOK_SECRET  HMAC-SHA256 key over f"{timestamp}.{raw_body}"   default "dev-webhook-secret"
+Headers: X-Halden-Timestamp (unix seconds), X-Halden-Signature (hex).
+Delivery: 10 s timeout; on timeout, connection error or non-2xx, retry up to 3
+times (backoff 1 s, 2 s, 4 s + jitter), then log it DEAD and move on. Retries
+re-sign with a fresh timestamp but keep the same event_id and body.
+Failure dials, all off by default:
+    WEBHOOK_DUP      1 = queue every event twice (same event_id)
+    WEBHOOK_SHUFFLE  N = hold up to N events and send them in random order
+                     (1/true = 10; flushes early after 0.5 s with no new event)
+    WEBHOOK_BAD_SIG  probability that an attempt carries a corrupted signature
+
+Test-only endpoints, no API key / rate limit / latency / chaos (like /health):
+    POST /admin/emit?n=1000&tickets=100   n status changes spread over `tickets` tickets
+    GET  /admin/ticket_state?ids=TKT1,TKT2   ticket_id, status, version (max 1000 ids)
+    GET  /admin/webhook_stats             sender counters and queue size
 
 Idempotency (Day 4): POST /v1/tickets accepts an optional Idempotency-Key
 header. Same key + same body -> the stored response, 200, Idempotent-Replayed:
 true, nothing created. Same key + different body -> 422. Keys live in memory
 for 24 hours and, like everything else here, vanish on restart.
 
-Order of checks per request (GET /health skips all of them):
+Order of checks per request (GET /health and /admin/* skip all of them):
     log wrapper -> auth (401) -> rate limit (429) -> latency -> chaos (500/503) -> handler
 """
 
@@ -38,6 +58,7 @@ import asyncio
 import base64
 import binascii
 import hashlib
+import hmac
 import json
 import logging
 import math
@@ -46,13 +67,15 @@ import random
 import re
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 import duckdb
+import httpx
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -73,7 +96,6 @@ TS_PATTERN = re.compile(rf"^{TS_REGEX}$")
 RATE_LIMIT = 30          # requests per key
 RATE_WINDOW_S = 60.0     # rolling window
 MAX_PAGE = 100
-CHURN_EVERY_S = 10
 CHURN_COUNT = 20
 IDEMPOTENCY_TTL_S = 24 * 60 * 60
 
@@ -112,6 +134,39 @@ try:
     HANG_S = max(0.0, float(os.environ.get("HANG_S", "30")))
 except ValueError:
     raise RuntimeError(f"HANG_S must be a number of seconds, got {os.environ.get('HANG_S')!r}")
+try:
+    CHURN_EVERY_S = max(0.0, float(os.environ.get("CHURN_EVERY_S", "10")))
+except ValueError:
+    raise RuntimeError(f"CHURN_EVERY_S must be a number of seconds, got {os.environ.get('CHURN_EVERY_S')!r}")
+
+# ---- Webhooks (Day 5). 127.0.0.1, not localhost: the local proxy (LOG.md Day 3).
+_TRUE = {"1", "true", "yes", "on"}
+_FALSE = {"", "0", "false", "no", "off"}
+
+
+def _shuffle_size(raw: str) -> int:
+    raw = raw.strip().lower()
+    if raw in _FALSE:
+        return 0
+    if raw in _TRUE:
+        return 10
+    try:
+        n = int(raw)
+    except ValueError:
+        raise RuntimeError(f"WEBHOOK_SHUFFLE must be 0/1 or a buffer size >= 2, got {raw!r}")
+    if n < 2:
+        raise RuntimeError(f"WEBHOOK_SHUFFLE buffer size must be >= 2, got {n}")
+    return n
+
+
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "http://127.0.0.1:8001/webhooks/halden")
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "dev-webhook-secret").encode()
+WEBHOOK_TIMEOUT_S = 10.0
+WEBHOOK_BACKOFF_S = (1.0, 2.0, 4.0)      # one entry per retry: 3 retries, 4 attempts in all
+WEBHOOK_SHUFFLE_IDLE_S = 0.5
+WEBHOOK_DUP = os.environ.get("WEBHOOK_DUP", "0").strip().lower() in _TRUE
+WEBHOOK_SHUFFLE = _shuffle_size(os.environ.get("WEBHOOK_SHUFFLE", "0"))
+WEBHOOK_BAD_SIG = _prob("WEBHOOK_BAD_SIG", 0.0)
 
 log = logging.getLogger("mock_crm")
 if not log.handlers:
@@ -195,27 +250,188 @@ def _next_id(c: duckdb.DuckDBPyConnection, table: str, col: str, prefix: str, wi
 # Background churn: data changes while you sync.
 # --------------------------------------------------------------------------
 
-def _churn(c: duckdb.DuckDBPyConnection) -> None:
-    c.execute(
+# Legal status path (Day 5). Churn and /admin/emit both go through
+# _advance_many, which moves a ticket exactly one step and bumps version by 1.
+STATUS_PATH = ("new", "assigned", "visit_scheduled", "in_progress", "resolved", "closed")
+# Only tickets already on the path (and not closed) are picked. The CSV's dirty
+# statuses ("CLOSED", "Resolved?", "awaiting_part", ...) are never touched.
+PICKABLE = STATUS_PATH[:-1]
+
+
+def next_status(status: str | None) -> str | None:
+    if status == "closed":
+        return "new"  # wrap; only an /admin/emit ticket set advances this far
+    if status in PICKABLE:
+        return STATUS_PATH[STATUS_PATH.index(status) + 1]
+    return None       # off-path (dirty) status: leave it alone
+
+
+def _as_int(v: Any) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _placeholders(n: int) -> str:
+    return ",".join("?" * n)
+
+
+def make_event(ticket_id: str, status: str, version: int) -> dict[str, Any]:
+    return {
+        "event_id": str(uuid.uuid4()),
+        "type": "ticket.updated",
+        "ticket_id": ticket_id,
+        "status": status,
+        "version": version,
+        "occurred_at": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
+    }
+
+
+def _pick_tickets(c: duckdb.DuckDBPyConnection, k: int) -> list[str]:
+    return [
+        r[0] for r in c.execute(
+            f"SELECT ticket_id FROM service_tickets WHERE status IN ({_placeholders(len(PICKABLE))}) "
+            "ORDER BY random() LIMIT ?",
+            [*PICKABLE, k],
+        ).fetchall()
+    ]
+
+
+def _advance_many(c: duckdb.DuckDBPyConnection, ticket_ids: list[str]) -> list[dict[str, Any]]:
+    """Advance each listed ticket one step, in list order; a ticket may appear
+    many times. Returns one event per change, carrying status and version AFTER
+    the change, in the order the changes happened. Call under db_lock."""
+    if not ticket_ids:
+        return []
+    uniq = list(dict.fromkeys(ticket_ids))
+    state = {
+        tid: (status, _as_int(version))
+        for tid, status, version in c.execute(
+            f"SELECT ticket_id, status, version FROM service_tickets "
+            f"WHERE ticket_id IN ({_placeholders(len(uniq))})",
+            uniq,
+        ).fetchall()
+    }
+    events: list[dict[str, Any]] = []
+    for tid in ticket_ids:
+        if tid not in state:
+            continue
+        status, version = state[tid]
+        nxt = next_status(status)
+        if nxt is None:
+            continue
+        state[tid] = (nxt, version + 1)
+        events.append(make_event(tid, nxt, version + 1))
+    touched = {e["ticket_id"] for e in events}
+    ts = now_ts()
+    c.executemany(
         """
         UPDATE service_tickets
-        SET updated_at = ?,
-            version = CAST(coalesce(TRY_CAST(version AS BIGINT), 0) + 1 AS VARCHAR)
-        WHERE ticket_id IN (
-            SELECT ticket_id FROM service_tickets ORDER BY random() LIMIT ?
-        )
+        SET status = ?, version = ?, updated_at = ?,
+            closed_at = CASE WHEN ? = 'closed' THEN ? WHEN ? = 'new' THEN NULL ELSE closed_at END
+        WHERE ticket_id = ?
         """,
-        [now_ts(), CHURN_COUNT],
+        [[st, str(v), ts, st, ts, st, tid]
+         for tid, (st, v) in state.items() if tid in touched],
     )
+    return events
+
+
+def _churn(c: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    return _advance_many(c, _pick_tickets(c, CHURN_COUNT))
 
 
 async def churn_loop() -> None:
+    if CHURN_EVERY_S <= 0:
+        log.info("churn off (CHURN_EVERY_S=0)")
+        return
     while True:
         await asyncio.sleep(CHURN_EVERY_S)
         try:
-            await db(_churn)
+            enqueue_events(await db(_churn))
         except Exception:  # never let the churner die silently
             log.exception("churn failed")
+
+
+# --------------------------------------------------------------------------
+# Webhook sender (Day 5): one queue, one sender, so delivery order = change
+# order unless a dial says otherwise. An event's retries finish before the
+# next event goes, so one slow receiver stalls everything behind it.
+# --------------------------------------------------------------------------
+
+_wh_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+_wh_stats = {"events": 0, "queued": 0, "attempts": 0, "delivered": 0,
+             "retries": 0, "dead": 0, "bad_sig_attempts": 0, "in_flight": 0}
+
+
+def enqueue_events(events: list[dict[str, Any]]) -> None:
+    for e in events:
+        _wh_stats["events"] += 1
+        for _ in range(2 if WEBHOOK_DUP else 1):
+            _wh_queue.put_nowait(e)
+            _wh_stats["queued"] += 1
+
+
+def sign(timestamp: str, raw_body: bytes) -> str:
+    """hex HMAC-SHA256 over f"{timestamp}.{raw_body}", keyed with WEBHOOK_SECRET."""
+    return hmac.new(WEBHOOK_SECRET, timestamp.encode() + b"." + raw_body, hashlib.sha256).hexdigest()
+
+
+async def _deliver(client: httpx.AsyncClient, event: dict[str, Any]) -> None:
+    body = json.dumps(event, separators=(",", ":")).encode()  # these exact bytes are signed and sent
+    attempts = len(WEBHOOK_BACKOFF_S) + 1
+    for attempt in range(attempts):
+        if attempt:
+            _wh_stats["retries"] += 1
+            await asyncio.sleep(WEBHOOK_BACKOFF_S[attempt - 1] + random.uniform(0, 0.25))
+        ts = str(int(time.time()))
+        sig = sign(ts, body)
+        if WEBHOOK_BAD_SIG and random.random() < WEBHOOK_BAD_SIG:
+            sig = sig[:-1] + ("0" if sig[-1] != "0" else "1")
+            _wh_stats["bad_sig_attempts"] += 1
+        _wh_stats["attempts"] += 1
+        try:
+            r = await client.post(
+                WEBHOOK_URL,
+                content=body,
+                headers={"Content-Type": "application/json",
+                         "X-Halden-Timestamp": ts, "X-Halden-Signature": sig},
+            )
+            if 200 <= r.status_code < 300:
+                _wh_stats["delivered"] += 1
+                return
+            reason = f"HTTP {r.status_code}"
+        except httpx.TimeoutException:
+            reason = "timeout"
+        except httpx.TransportError as exc:
+            reason = type(exc).__name__
+        log.info("WEBHOOK %s %s v%d attempt %d/%d failed: %s", event["event_id"][:8],
+                 event["ticket_id"], event["version"], attempt + 1, attempts, reason)
+    _wh_stats["dead"] += 1
+    log.warning("WEBHOOK DEAD %s %s v%d after %d attempts", event["event_id"][:8],
+                event["ticket_id"], event["version"], attempts)
+
+
+async def webhook_sender() -> None:
+    # trust_env=False: ignore http_proxy entirely for this local-only traffic.
+    async with httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT_S, trust_env=False) as client:
+        while True:
+            batch = [await _wh_queue.get()]
+            if WEBHOOK_SHUFFLE:
+                while len(batch) < WEBHOOK_SHUFFLE:
+                    try:
+                        batch.append(await asyncio.wait_for(_wh_queue.get(), WEBHOOK_SHUFFLE_IDLE_S))
+                    except asyncio.TimeoutError:
+                        break
+                random.shuffle(batch)
+            _wh_stats["in_flight"] = len(batch)
+            for event in batch:
+                try:
+                    await _deliver(client, event)
+                except Exception:
+                    log.exception("webhook delivery crashed")
+                _wh_stats["in_flight"] -= 1
 
 
 @asynccontextmanager
@@ -227,11 +443,16 @@ async def lifespan(_: FastAPI):
         len(API_KEYS), CHAOS_500, CHAOS_503, LATENCY_MIN_MS, LATENCY_MAX_MS,
         CHAOS_HANG, HANG_S,
     )
-    task = asyncio.create_task(churn_loop())
+    log.info(
+        "webhooks -> %s dup=%s shuffle=%d bad_sig=%.2f churn_every=%.0fs",
+        WEBHOOK_URL, WEBHOOK_DUP, WEBHOOK_SHUFFLE, WEBHOOK_BAD_SIG, CHURN_EVERY_S,
+    )
+    tasks = [asyncio.create_task(churn_loop()), asyncio.create_task(webhook_sender())]
     try:
         yield
     finally:
-        task.cancel()
+        for t in tasks:
+            t.cancel()
 
 
 app = FastAPI(title="Halden legacy CRM (mock)", lifespan=lifespan)
@@ -264,7 +485,7 @@ async def hostile(request: Request, call_next):
 
 
 async def _hostile_inner(request: Request, call_next, key: str | None):
-    if request.url.path == "/health":
+    if request.url.path == "/health" or request.url.path.startswith("/admin/"):
         return await call_next(request)
 
     # 1. Auth
@@ -501,3 +722,52 @@ async def create_ticket(
         log.info("CHAOS_HANG: %s saved, hanging %.0fs before replying", row["ticket_id"], HANG_S)
         await asyncio.sleep(HANG_S)
     return row
+
+
+# ---- test-only admin endpoints (Day 5): no auth, rate limit, latency or chaos
+
+@app.post("/admin/emit")
+async def admin_emit(
+    n: int = Query(1, ge=1, le=100_000),
+    tickets: int = Query(100, ge=1, le=5_000),
+):
+    """n status changes spread evenly over `tickets` random tickets, interleaved,
+    so each ticket gets several changes in quick succession."""
+    def q(c):
+        ids = _pick_tickets(c, tickets)
+        seq = [ids[i % len(ids)] for i in range(n)] if ids else []
+        random.shuffle(seq)
+        return len(ids), _advance_many(c, seq)
+
+    k, events = await db(q)
+    enqueue_events(events)
+    return {"events": len(events), "tickets": k, "queue_size": _wh_queue.qsize()}
+
+
+@app.get("/admin/ticket_state")
+async def admin_ticket_state(ids: str):
+    wanted = list(dict.fromkeys(t.strip() for t in ids.split(",") if t.strip()))
+    if not wanted:
+        raise HTTPException(400, "ids is empty")
+    if len(wanted) > 1000:
+        raise HTTPException(400, "at most 1000 ids per call")
+    rows = await db(lambda c: c.execute(
+        f"SELECT ticket_id, status, version FROM service_tickets "
+        f"WHERE ticket_id IN ({_placeholders(len(wanted))})",
+        wanted,
+    ).fetchall())
+    found = {tid for tid, _, _ in rows}
+    return {
+        "data": [{"ticket_id": t, "status": s, "version": _as_int(v)} for t, s, v in rows],
+        "missing": [t for t in wanted if t not in found],
+    }
+
+
+@app.get("/admin/webhook_stats")
+async def admin_webhook_stats():
+    return {
+        **_wh_stats,
+        "queue_size": _wh_queue.qsize(),
+        "dials": {"dup": WEBHOOK_DUP, "shuffle": WEBHOOK_SHUFFLE, "bad_sig": WEBHOOK_BAD_SIG},
+        "churn_every_s": CHURN_EVERY_S,
+    }
