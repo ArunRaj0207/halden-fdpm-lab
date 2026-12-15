@@ -417,3 +417,10 @@ Dials: duplicates on, shuffle 20, 5% bad signatures. Emit ran 4 times by acciden
 - ~78 stale events skipped by the version check, so no customer was sent an out-of-date status.
 - **Lesson:** each fix maps to one failure: signature → forgeries, inbox key → duplicates, version check → ordering, 202 + worker → timeouts. Rejecting a bad signature (instead of a silent 200) let the sender retry, so no genuine event was lost.
 - **Known gap:** an event that always fails in the worker loops forever and blocks the queue. Needs an attempt cap and a dead-letter table (ADR-003).
+
+### Hour 2
+- Diagram: `decisions/day05-webhooks-polling.png` (+ editable `.excalidraw`; Day 1 source saved as `day01-context.excalidraw`).
+- ADR-003: webhooks (receiver v2) for speed + reconciliation every 15 min (5 min in pilot week 1) for truth; ~1-2 API requests per run. Webhook spec requirements: event ID + version, signing + timestamp, retry schedule, replay endpoint. Poison events: 5 attempts then dead-letter (known gap in v2).
+
+### Day 5 status
+Done. Next: Day 6, n8n.
