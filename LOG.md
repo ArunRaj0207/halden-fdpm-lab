@@ -451,3 +451,10 @@ Done. Next: Day 6, n8n.
 
 ### Prediction check
 Both right in conclusion. The CRM doesn't know, but because it got an immediate 200, not because it got no reply. Found out only via the error workflow or the customer, not "application logs" in general.
+
+### Hour 2: build vs iPaaS (revised after review)
+- First recommendation: n8n for the pilot, Halden's MuleSoft by day 90. Challenged it: n8n's speed disappears once made safe (four checks + crash safety = code in a less testable place); two platforms in 90 days = build twice; messaging in one client's middleware is a one-off; my comparison was unfair (unhardened n8n vs hardened v2) and missed licence terms and delivery vs sending.
+- Revised (`decisions/day06-build-vs-ipaas.md`): FastAPI worker as a Copilot component + configurable triggers and templates; roll out to one distributor's customers first; track BSP delivery receipts; messaging stays in the product at day 90; n8n for prototyping flows with Halden's team.
+
+### Day 6 status
+Done. Next: Day 7, Week 1 Definition of Done.
