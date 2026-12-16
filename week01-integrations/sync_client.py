@@ -10,9 +10,12 @@
   --full also empties the tickets table for a clean re-sync.
 - Reconciliation: after a finished sync, local distinct tickets must match
   the server's /health count, or the script exits with code 1.
+- SYNC_DB (env, Day 7): DuckDB file to use; default week01-integrations/sync.duckdb.
+  The chaos test points it at a fresh file so no old checkpoint can help.
 """
 import argparse
 import json
+import os
 import random
 import sys
 import time
@@ -39,7 +42,7 @@ TIMEOUT_S = 10.0
 MAX_ATTEMPTS = 8
 RATE_PER_MIN = 25  # stays under the server's 30/min
 MAX_JITTER_S = 0.5
-DB_PATH = Path(__file__).parent / "sync.duckdb"
+DB_PATH = Path(os.environ.get("SYNC_DB") or Path(__file__).parent / "sync.duckdb")
 ITEMS_KEY = "data"  # list of tickets in the response body
 SYNC_NAME = "tickets_full"
 
@@ -197,7 +200,7 @@ def reconcile(client: httpx.Client, local: int) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync tickets into sync.duckdb.")
+    parser = argparse.ArgumentParser(description="Sync tickets into sync.duckdb (or $SYNC_DB).")
     parser.add_argument("--reset", action="store_true",
                         help="clear the checkpoint (keeps tickets) and start from page 1")
     parser.add_argument("--full", action="store_true",
