@@ -424,3 +424,30 @@ Dials: duplicates on, shuffle 20, 5% bad signatures. Emit ran 4 times by acciden
 
 ### Day 5 status
 Done. Next: Day 6, n8n.
+
+## 2026-12-16 · Day 6: n8n orchestration
+
+### Predictions
+| Question | My answer | Corrected |
+| --- | --- | --- |
+| Does the CRM know the WhatsApp send failed? | No: it gets no reply | No, but because it gets an immediate 200 from n8n's webhook node before the workflow runs. A real non-reply would make it retry (Day 5 test d). |
+| Where would anyone find out? | Application logs | Only n8n's Executions list (if someone looks, and if not pruned), an error workflow that alerts a human, or the customer calling in. ADR-003 reconciliation can't see it: it checks ticket data, not side effects. |
+
+- n8n would not start on Node v26 (exit code 1, no error message; the log ended on npm deprecation warnings). `npx n8n > file` also hung on its "Ok to proceed?" prompt until run with `--yes`. Fix: installed Node v22 LTS. Lesson: tools lag behind the newest runtime; use the LTS version, and when a program dies silently, suspect the runtime version.
+
+### Build
+- Node.js v26 wouldn't run n8n (exit 1, no message); installed v22 LTS. `npx n8n > file` also hung on "Ok to proceed?" until `--yes`.
+- Mock additions: `GET /v1/customers/{id}`; `POST /admin/bsp/send` (WhatsApp stand-in: header ≤ 60, body ≤ 1,024 characters, `BSP_FAIL_RATE` dial).
+- Workflow `Halden P1 WhatsApp`: Webhook → look up ticket → If priority = high → look up customer → Code (build message) → POST to BSP stand-in. Error workflow `Halden error log` (Error Trigger → Code). Exported to `week01-integrations/n8n/`.
+
+### Bugs found while building
+- 401 on the lookup: header value left empty; URL had no ticket ID because the node had no input data. Fix: fill the value; pin the Webhook node's test data.
+- 422 from the BSP: `$('HTTP Request')` pointed at the wrong node, so ticket_id was `undefined`; n8n dropped the field from the JSON. Fix: read ticket_id from the Webhook event. The message text read "your service request undefined": only the missing-field check stopped it reaching a customer. Nothing in the workflow checks content.
+
+### What n8n does not do by default (measured)
+- **No signature check:** a hand-made, unsigned event with an invented version ran the whole workflow.
+- **No idempotency:** running the workflow twice on one event sent the customer the same WhatsApp twice.
+- **Success before work:** with BSP_FAIL_RATE=1.0, 20 events → CRM saw 20 delivered, 0 dead; the one high-priority message failed after 3 retries; the only trace was one error-workflow record. ADR-003's reconciliation can't catch it either: it checks ticket data, not messages sent.
+
+### Prediction check
+Both right in conclusion. The CRM doesn't know, but because it got an immediate 200, not because it got no reply. Found out only via the error workflow or the customer, not "application logs" in general.
