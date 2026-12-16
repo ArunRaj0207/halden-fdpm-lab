@@ -15,3 +15,9 @@ orientation/postings/*.txt
 week01-integrations/.day04_batches.json
 *.duckdb.wal
 *.log
+
+# Day 7 chaos test runs: keep only each run's results.md
+week01-integrations/chaos_runs/*
+!week01-integrations/chaos_runs/*/
+week01-integrations/chaos_runs/*/*
+!week01-integrations/chaos_runs/*/results.md
