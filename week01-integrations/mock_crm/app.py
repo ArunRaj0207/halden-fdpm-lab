@@ -42,6 +42,8 @@ Test-only endpoints, no API key / rate limit / latency / chaos (like /health):
     POST /admin/emit?n=1000&tickets=100   n status changes spread over `tickets` tickets
     GET  /admin/ticket_state?ids=TKT1,TKT2   ticket_id, status, version (max 1000 ids)
     GET  /admin/webhook_stats             sender counters and queue size
+    POST /admin/churn?every_s=N           (Day 7) change the churn interval at
+                                          runtime; 0 = off. Takes effect at once.
 
 Day 6:
     GET /v1/customers/{customer_id}   one customer, 404 if missing. Normal /v1
@@ -359,12 +361,29 @@ def _churn(c: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
     return _advance_many(c, _pick_tickets(c, CHURN_COUNT))
 
 
+# Runtime churn interval (Day 7): starts at CHURN_EVERY_S, changed by
+# POST /admin/churn. Setting the event wakes the loop so the new value applies
+# at once instead of after the current sleep.
+_churn_every_s = CHURN_EVERY_S
+_churn_changed = asyncio.Event()
+
+
 async def churn_loop() -> None:
-    if CHURN_EVERY_S <= 0:
+    """One churn round every _churn_every_s seconds; 0 = paused until changed.
+    A round already running when the interval changes still finishes."""
+    if _churn_every_s <= 0:
         log.info("churn off (CHURN_EVERY_S=0)")
-        return
     while True:
-        await asyncio.sleep(CHURN_EVERY_S)
+        _churn_changed.clear()
+        interval = _churn_every_s
+        try:
+            if interval <= 0:
+                await _churn_changed.wait()
+            else:
+                await asyncio.wait_for(_churn_changed.wait(), interval)
+            continue  # interval changed: start a fresh wait with the new value
+        except asyncio.TimeoutError:
+            pass      # the interval elapsed: churn
         try:
             enqueue_events(await db(_churn))
         except Exception:  # never let the churner die silently
@@ -797,8 +816,19 @@ async def admin_webhook_stats():
         **_wh_stats,
         "queue_size": _wh_queue.qsize(),
         "dials": {"dup": WEBHOOK_DUP, "shuffle": WEBHOOK_SHUFFLE, "bad_sig": WEBHOOK_BAD_SIG},
-        "churn_every_s": CHURN_EVERY_S,
+        "churn_every_s": _churn_every_s,
     }
+
+
+@app.post("/admin/churn")
+async def admin_churn(every_s: float = Query(..., ge=0, le=86_400)):
+    """Day 7: change the churn interval at runtime; 0 = off. Test-only, like
+    /health: no API key, rate limit, latency or chaos."""
+    global _churn_every_s
+    _churn_every_s = every_s
+    _churn_changed.set()
+    log.info("churn interval set to %gs%s", every_s, " (off)" if every_s == 0 else "")
+    return {"churn_every_s": every_s}
 
 
 # ---- BSP stand-in (Day 6): a fake WhatsApp provider, test-only like /admin/*
