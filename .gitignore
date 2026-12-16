@@ -14,3 +14,4 @@ orientation/postings/*.txt
 # Day 4 create_client.py batch state (local only)
 week01-integrations/.day04_batches.json
 *.duckdb.wal
+*.log
