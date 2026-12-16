@@ -1,0 +1,201 @@
+{
+  "name": "Halden P1 WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "halden",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9c0078c7-968e-4b7b-8e0d-b1da039f73ee",
+      "name": "Webhook",
+      "webhookId": "7dd854ba-2923-4f99-9361-04cf9ee29064"
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8000/v1/tickets/{{ $json.body.ticket_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "dev-key-1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "bd518ace-1f17-4b4e-94fa-9e4d623f0795",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e7c972e2-531f-44f3-b539-dad4489dc69f",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "bee53fac-7108-4b28-be85-c787524c2cfd",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $json;                                    // customer from node 4\nconst event = $('Webhook').first().json.body;       // the webhook event\nconst header = 'Halden service update'.slice(0, 60);\nlet body = `Hello ${c.full_name}, your service request ${event.ticket_id} `\n         + `is now \"${event.status}\". We'll message you at every step.`;\nif (body.length > 1024) body = body.slice(0, 1021) + '...';\nreturn [{ json: { to: c.phone, header, body, ticket_id: event.ticket_id } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        -96
+      ],
+      "id": "06de5aea-131c-4353-83cf-14b6b35d9cfa",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8000/v1/customers/{{ $json.customer_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "dev-key-1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "79c08b85-c29b-4349-ad42-ccda89520e37",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/admin/bsp/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        992,
+        -96
+      ],
+      "id": "7337fd81-2712-42cf-933a-c83a5bf39775",
+      "name": "HTTP Request2",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e587dec5-ad8c-4e06-9193-67e50d795432",
+  "meta": {
+    "instanceId": "759a40647b014c45311d4bc51827afd057db138afdc16b22f04e1051ea15cee6"
+  },
+  "id": "wIlx1ibdoYDpyfj1",
+  "tags": []
+}
