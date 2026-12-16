@@ -458,3 +458,12 @@ Both right in conclusion. The CRM doesn't know, but because it got an immediate 
 
 ### Day 6 status
 Done. Next: Day 7, Week 1 Definition of Done.
+
+## 2026-12-16 · Day 7: Week 1 Definition of Done (chaos test)
+
+### Prediction: which check is most likely to fail at 30% API errors?
+- **Phase A (sync):** a page gives up after 8 failed attempts: 0.3⁸ ≈ 0.00007 × ~300 requests ≈ **2%**.
+- **Phase B (500 creates):** each attempt fails 33.5% (30% errors + 5% hangs of the rest); 6 attempts: 0.335⁶ ≈ 0.0014 × 500 ≈ 0.7 expected give-ups → **~50%** chance at least one create gives up. **Most likely failure: Phase B "0 missing".**
+- **Phase C (webhooks):** ~0; API chaos doesn't apply, and v2 already passed dup + shuffle + bad signatures together.
+- **Hidden case:** a give-up whose last attempt hung was actually saved (hangs happen after the save): "gave up" doesn't mean "not created".
+- **Mitigation:** business keys make a re-run safe, so the test re-runs the batch once if anything is missing.
