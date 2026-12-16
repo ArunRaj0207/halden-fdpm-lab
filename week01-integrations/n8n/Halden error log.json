@@ -1,0 +1,57 @@
+{
+  "name": "Halden error log",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e8b53f01-01da-4460-b5da-b9a455cb92a0",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json;\nreturn [{ json: {\n  failed_workflow: e.workflow?.name,\n  failed_node: e.execution?.lastNodeExecuted,\n  error: e.execution?.error?.message,\n  execution_id: e.execution?.id,\n  at: new Date().toISOString(),\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c8648c80-69b3-46e8-8717-b3ad9c3c60c3",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "OsBHSgGRg4W29Qa9"
+  },
+  "versionId": "bf6c498f-fec7-4b70-ab0e-84d812237b9a",
+  "meta": {
+    "instanceId": "759a40647b014c45311d4bc51827afd057db138afdc16b22f04e1051ea15cee6"
+  },
+  "id": "OsBHSgGRg4W29Qa9",
+  "tags": []
+}
