@@ -43,6 +43,17 @@ Test-only endpoints, no API key / rate limit / latency / chaos (like /health):
     GET  /admin/ticket_state?ids=TKT1,TKT2   ticket_id, status, version (max 1000 ids)
     GET  /admin/webhook_stats             sender counters and queue size
 
+Day 6:
+    GET /v1/customers/{customer_id}   one customer, 404 if missing. Normal /v1
+                   endpoint: auth, rate limit, latency and chaos all apply.
+    POST /admin/bsp/send   test-only stand-in for a WhatsApp provider (BSP); no
+                   API key / latency / chaos. Body {"to", "header", "body",
+                   "ticket_id"}. header > 60 chars or body > 1024 chars -> 422.
+                   Accepted messages are kept in memory -> 200 with a message_id.
+        BSP_FAIL_RATE  probability that a valid send returns 500 instead
+                       (nothing stored)                       default 0
+    GET  /admin/bsp/sent                  count of accepted messages + last 20
+
 Idempotency (Day 4): POST /v1/tickets accepts an optional Idempotency-Key
 header. Same key + same body -> the stored response, 200, Idempotent-Replayed:
 true, nothing created. Same key + different body -> 422. Keys live in memory
@@ -167,6 +178,12 @@ WEBHOOK_SHUFFLE_IDLE_S = 0.5
 WEBHOOK_DUP = os.environ.get("WEBHOOK_DUP", "0").strip().lower() in _TRUE
 WEBHOOK_SHUFFLE = _shuffle_size(os.environ.get("WEBHOOK_SHUFFLE", "0"))
 WEBHOOK_BAD_SIG = _prob("WEBHOOK_BAD_SIG", 0.0)
+
+# ---- BSP stand-in (Day 6)
+BSP_FAIL_RATE = _prob("BSP_FAIL_RATE", 0.0)
+BSP_HEADER_MAX = 60
+BSP_BODY_MAX = 1024
+BSP_SENT_SHOWN = 20
 
 log = logging.getLogger("mock_crm")
 if not log.handlers:
@@ -447,6 +464,7 @@ async def lifespan(_: FastAPI):
         "webhooks -> %s dup=%s shuffle=%d bad_sig=%.2f churn_every=%.0fs",
         WEBHOOK_URL, WEBHOOK_DUP, WEBHOOK_SHUFFLE, WEBHOOK_BAD_SIG, CHURN_EVERY_S,
     )
+    log.info("bsp stand-in: fail_rate=%.2f", BSP_FAIL_RATE)
     tasks = [asyncio.create_task(churn_loop()), asyncio.create_task(webhook_sender())]
     try:
         yield
@@ -574,6 +592,16 @@ async def list_customers(
 
     total, data = await db(q)
     return {"data": data, "page": page, "page_size": page_size, "total": total}
+
+
+@app.get("/v1/customers/{customer_id}")
+async def get_customer(customer_id: str):
+    rows = await db(
+        lambda c: rows_as_dicts(c.execute("SELECT * FROM customers WHERE customer_id = ?", [customer_id]))
+    )
+    if not rows:
+        raise HTTPException(404, f"Customer {customer_id} not found")
+    return rows[0]
 
 
 @app.post("/v1/customers", status_code=201)
@@ -771,3 +799,46 @@ async def admin_webhook_stats():
         "dials": {"dup": WEBHOOK_DUP, "shuffle": WEBHOOK_SHUFFLE, "bad_sig": WEBHOOK_BAD_SIG},
         "churn_every_s": CHURN_EVERY_S,
     }
+
+
+# ---- BSP stand-in (Day 6): a fake WhatsApp provider, test-only like /admin/*
+
+class BspSendIn(BaseModel):
+    to: str
+    header: str
+    body: str
+    ticket_id: str
+
+
+# Touched only on the event loop (no await between read and write), so no lock.
+_bsp_sent: list[dict[str, Any]] = []
+
+
+@app.post("/admin/bsp/send")
+async def admin_bsp_send(msg: BspSendIn):
+    # Validate first: a too-long message is the caller's bug, so it always gets
+    # a 422, never a random 500. Lengths are in characters, not bytes.
+    problems = []
+    if len(msg.header) > BSP_HEADER_MAX:
+        problems.append(f"header is {len(msg.header)} characters; the limit is {BSP_HEADER_MAX}")
+    if len(msg.body) > BSP_BODY_MAX:
+        problems.append(f"body is {len(msg.body)} characters; the limit is {BSP_BODY_MAX}")
+    if problems:
+        raise HTTPException(422, "Message rejected: " + "; ".join(problems))
+
+    if BSP_FAIL_RATE and random.random() < BSP_FAIL_RATE:
+        log.info("BSP FAIL (dial) to=%s ticket=%s", msg.to, msg.ticket_id)
+        return JSONResponse({"detail": "BSP internal error"}, status_code=500)
+
+    record = {
+        "message_id": str(uuid.uuid4()),
+        "accepted_at": now_ts(),
+        **msg.model_dump(),
+    }
+    _bsp_sent.append(record)
+    return {"message_id": record["message_id"], "status": "accepted"}
+
+
+@app.get("/admin/bsp/sent")
+async def admin_bsp_sent():
+    return {"count": len(_bsp_sent), "last": _bsp_sent[-BSP_SENT_SHOWN:]}
