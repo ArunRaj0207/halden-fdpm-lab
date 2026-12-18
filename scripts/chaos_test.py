@@ -3,6 +3,9 @@
 Run from the repo root, with nothing else on ports 8000 or 8001:
 
     uv run python scripts/chaos_test.py        # or `make chaos-test` where make exists
+    uv run python scripts/chaos_test.py --phases D    # only some phases, e.g. D or AB
+
+Phase D alone starts no servers and doesn't need ports 8000/8001.
 
 It starts the mock CRM and webhook receiver v2 with the chaos dials on, then:
     A  sync_client.py --full, SIGINT after page 50, then a plain re-run that must
@@ -15,12 +18,16 @@ It starts the mock CRM and webhook receiver v2 with the chaos dials on, then:
     C  churn off, 1000 webhook events over 100 tickets, wait for the sender and
        receiver to drain, then compare.py: 0 status differences, 0 versions
        behind/ahead, 0 duplicate messages, 0 dead events
-    D  ADR-001, ADR-002 and ADR-003 are tracked by git
+    D  ADR-001, ADR-002 and ADR-003 are tracked by git. Uses the first git that
+       answers `--version`: `git` on PATH (on a Mac without Command Line
+       Tools that is Apple's stub, which fails), then GitHub Desktop's own
+       bundled git
 
 A failed check doesn't stop later phases. Prints PASS/FAIL per check and the
 total time, writes the same summary to
 week01-integrations/chaos_runs/<timestamp>/results.md (next to every process's
-log), and exits 1 if any check failed (2 if it refused to start).
+log), and exits 1 if any check failed (2 if it refused to start or
+--phases was invalid).
 Expect about an hour; Phase B alone takes 30-40 minutes (twice that if it
 needs the re-run).
 
@@ -29,6 +36,7 @@ Both servers are always stopped on exit: normal end, failure, Ctrl+C or SIGTERM.
 
 from __future__ import annotations
 
+import argparse
 import atexit
 import contextlib
 import os
@@ -71,6 +79,16 @@ MOCK_DIALS = {
 # inherited environment, so a stray `export` in your shell can't change the test.
 DEFAULTED_KNOBS = ("MOCK_API_KEYS", "LATENCY_MS", "HANG_S", "WEBHOOK_SECRET",
                    "BSP_FAIL_RATE", "SLOW_HANDLER_S", "RECEIVER_DB", "SYNC_DB")
+
+ALL_PHASES = "ABCD"
+SERVER_PHASES = set("ABC")  # D needs only git
+
+# Tried in order; the first that answers `--version` is used.
+GIT_CANDIDATES = (
+    "git",
+    "/Applications/GitHub Desktop.app/Contents/Resources/app/git/bin/git",
+)
+NO_GIT = "no working git found (install Command Line Tools or GitHub Desktop)"
 
 HEALTH_TIMEOUT_S = 30
 A_KILL_AFTER_PAGE = 50
@@ -541,10 +559,33 @@ def phase_c(http: httpx.Client, run_dir: Path) -> None:
 # Phase D: ADRs tracked by git
 # --------------------------------------------------------------------------
 
+def find_git() -> str | None:
+    """The first of GIT_CANDIDATES whose `--version` works, or None.
+
+    Apple's /usr/bin/git stub exits non-zero ("No developer tools were found")
+    when Command Line Tools aren't installed, so it's skipped like a missing one.
+    """
+    for git in GIT_CANDIDATES:
+        try:
+            r = subprocess.run([git, "--version"], capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0 and r.stdout.startswith("git version"):
+            return git
+    return None
+
+
 def phase_d() -> None:
+    git = find_git()
+    if git is None:
+        check("D: ADRs tracked by git", False, NO_GIT)
+        return
+    say(f"  using {git}")
     for n in (1, 2, 3):
-        r = subprocess.run(["git", "ls-files", "--", f"decisions/ADR-00{n}*"],
-                           cwd=REPO, capture_output=True, text=True)
+        r = subprocess.run([git, "ls-files", "--", f"decisions/ADR-00{n}*"],
+                           cwd=REPO, capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=30)
         files = r.stdout.split()
         ok = r.returncode == 0 and bool(files)
         check(f"D: ADR-00{n} tracked by git", ok,
@@ -557,7 +598,7 @@ def phase_d() -> None:
 
 def run_phase(label: str, title: str, fn: Callable, *args) -> None:
     say(f"\n== Phase {label}: {title} ==")
-    if label != "D":  # D needs only git
+    if label in SERVER_PHASES:
         down = server_down()
         if down:
             check(f"{label}: servers still running", False, down)
@@ -573,7 +614,8 @@ def run_phase(label: str, title: str, fn: Callable, *args) -> None:
     say(f"  phase {label}: {minutes_since(t0)}")
 
 
-def write_summary(run_dir: Path, run_id: str, started_at: str, total: str) -> bool:
+def write_summary(run_dir: Path, run_id: str, phases: str, started_at: str,
+                  total: str) -> bool:
     graded = [c for c in checks if c.ok is not None]
     failed = [c for c in graded if not c.ok]
     passed = bool(graded) and not failed
@@ -582,7 +624,7 @@ def write_summary(run_dir: Path, run_id: str, started_at: str, total: str) -> bo
     say(f"\n==== Chaos test {run_id}: {verdict} ====")
     for c in checks:
         say(f"{c.label}  {c.name}" + (f"  ({c.detail})" if c.detail else ""))
-    say(f"total time: {total}")
+    say(f"phases: {phases}, total time: {total}")
 
     def cell(s: str) -> str:
         return s.replace("|", "\\|")
@@ -591,10 +633,11 @@ def write_summary(run_dir: Path, run_id: str, started_at: str, total: str) -> bo
     md = [
         f"# Chaos test {run_id}: {verdict}",
         "",
+        f"- Phases: {phases}",
         f"- Started: {started_at}",
         f"- Total time: {total}",
-        "- Mock dials: " + ", ".join(f"{k}={v}" for k, v in MOCK_DIALS.items())
-        + " (LATENCY_MS default)",
+        *(["- Mock dials: " + ", ".join(f"{k}={v}" for k, v in MOCK_DIALS.items())
+           + " (LATENCY_MS default)"] if set(phases) & SERVER_PHASES else []),
         f"- Logs in this folder (not committed): {', '.join(logs) or 'none'}",
         "",
         "| Result | Check | Detail |",
@@ -607,20 +650,41 @@ def write_summary(run_dir: Path, run_id: str, started_at: str, total: str) -> bo
     return passed
 
 
-def main() -> int:
-    busy = [f"{port} ({name})" for port, name in PORTS.items() if port_in_use(port)]
-    if busy:
-        say("Refusing to start: port in use: " + ", ".join(busy))
-        say("Find the process with: lsof -nP -iTCP:<port> -sTCP:LISTEN")
-        return 2
+def parse_phases(argv: list[str] | None = None) -> str:
+    parser = argparse.ArgumentParser(description="Week 1 Definition of Done chaos test.")
+    parser.add_argument("--phases", default=ALL_PHASES,
+                        help="phases to run, any of A B C D, e.g. D or AB (default ABCD). "
+                             "They always run in A-D order.")
+    raw = parser.parse_args(argv).phases.upper()
+    bad = sorted(set(raw) - set(ALL_PHASES))
+    if not raw or bad:
+        parser.error(f"--phases takes letters from {ALL_PHASES}, got {raw!r}")  # exits 2
+    return "".join(p for p in ALL_PHASES if p in raw)
 
-    run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
-    run_dir = RUNS_DIR / run_id
-    run_dir.mkdir(parents=True)
+
+def main() -> int:
+    phases = parse_phases()
+    needs_servers = bool(set(phases) & SERVER_PHASES)
+    if needs_servers:
+        busy = [f"{port} ({name})" for port, name in PORTS.items() if port_in_use(port)]
+        if busy:
+            say("Refusing to start: port in use: " + ", ".join(busy))
+            say("Find the process with: lsof -nP -iTCP:<port> -sTCP:LISTEN")
+            return 2
+
+    run_id = base_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+    for n in range(2, 100):  # two runs in the same second get -2, -3, ...
+        run_dir = RUNS_DIR / run_id
+        try:
+            run_dir.mkdir(parents=True)
+            break
+        except FileExistsError:
+            run_id = f"{base_id}-{n}"
     started_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     t0 = time.monotonic()
-    say(f"Chaos test {run_id}: run folder {run_dir.relative_to(REPO)}")
-    say("Mock dials: " + ", ".join(f"{k}={v}" for k, v in MOCK_DIALS.items()))
+    say(f"Chaos test {run_id}: phases {phases}, run folder {run_dir.relative_to(REPO)}")
+    if needs_servers:
+        say("Mock dials: " + ", ".join(f"{k}={v}" for k, v in MOCK_DIALS.items()))
 
     atexit.register(cleanup)
     signal.signal(signal.SIGTERM, _raise_interrupt)
@@ -628,15 +692,23 @@ def main() -> int:
 
     http = httpx.Client(timeout=30, trust_env=False)  # local only: ignore http_proxy
     try:
-        try:
-            start_servers(http, run_dir)
-        except Exception as exc:
-            check("setup: mock and receiver v2 up", False, str(exc))
-        else:
-            run_phase("A", "sync with a forced kill", phase_a, http, run_dir)
-            run_phase("B", f"{B_COUNT} creates, business keys", phase_b, http, run_dir, run_id)
-            run_phase("C", "webhooks", phase_c, http, run_dir)
-        run_phase("D", "decisions tracked", phase_d)
+        servers_up = False
+        if needs_servers:
+            try:
+                start_servers(http, run_dir)
+                servers_up = True
+            except Exception as exc:
+                check("setup: mock and receiver v2 up", False, str(exc))
+        if servers_up:
+            if "A" in phases:
+                run_phase("A", "sync with a forced kill", phase_a, http, run_dir)
+            if "B" in phases:
+                run_phase("B", f"{B_COUNT} creates, business keys", phase_b,
+                          http, run_dir, run_id)
+            if "C" in phases:
+                run_phase("C", "webhooks", phase_c, http, run_dir)
+        if "D" in phases:
+            run_phase("D", "decisions tracked", phase_d)
     except KeyboardInterrupt:
         say("\nInterrupted: stopping all processes...")
         check("run completed", False, "interrupted (Ctrl+C or SIGTERM)")
@@ -644,7 +716,7 @@ def main() -> int:
         cleanup()
         http.close()
 
-    passed = write_summary(run_dir, run_id, started_at, minutes_since(t0))
+    passed = write_summary(run_dir, run_id, phases, started_at, minutes_since(t0))
     return 0 if passed else 1
 
 
