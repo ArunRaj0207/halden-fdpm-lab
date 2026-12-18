@@ -467,3 +467,59 @@ Done. Next: Day 7, Week 1 Definition of Done.
 - **Phase C (webhooks):** ~0; API chaos doesn't apply, and v2 already passed dup + shuffle + bad signatures together.
 - **Hidden case:** a give-up whose last attempt hung was actually saved (hangs happen after the save): "gave up" doesn't mean "not created".
 - **Mitigation:** business keys make a re-run safe, so the test re-runs the batch once if anything is missing.
+### Build
+- `scripts/chaos_test.py` (+ `Makefile` target `chaos-test` for machines with make; this Mac has no Command Line Tools, so run it with `uv run python scripts/chaos_test.py`). Starts the mock and receiver v2 itself, runs phases A-D, writes `results.md` to `week01-integrations/chaos_runs/<run>/`, exits 1 on any failure; `--phases` re-runs selected phases.
+- Mock: `POST /admin/churn?every_s=N` to switch churn off for Phase C. `sync_client.py`: `SYNC_DB` env so each run uses a fresh database and no old checkpoint can make the test pass.
+- Phase B re-runs the same batch once if anything is missing (business keys make that safe); first-run give-ups are always reported.
+- Settings: CHAOS_500=0.2, CHAOS_503=0.1 (30% API errors), CHAOS_HANG=0.05, churn every 10 s, webhooks duplicated + shuffle 20 + 5% bad signatures.
+
+### Result (run 20261216-222007, 57.3 min): 16 of 16 checks pass after the Phase D fix
+- **Phase A (sync with a forced kill):** first sync interrupted (SIGINT) at page 50; re-run printed "resuming from checkpoint after page 50" and exited 0 with reconciliation OK; COUNT = DISTINCT = server = 25,000. Survived 63 × 500 and 23 × 503.
+- **Phase B (500 creates):** 500/500 on the server, 0 duplicates, 0 missing, 0 give-ups; no re-run needed. Server grew exactly 25,000 → 25,500.
+- **Phase C (webhooks):** 15,120 deliveries drained in 2.5 min; 0 status differences, 0 versions behind or ahead, 0 duplicate messages, 0 dead events.
+- **Phase D (ADRs committed):** failed on the first run: `git` on this Mac is Apple's stub (xcrun error, no Command Line Tools); I commit with GitHub Desktop, which bundles its own git. Fixed: the script falls back to GitHub Desktop's git. Re-run with `--phases D`: PASS (ADR-001, 002, 003 tracked).
+
+### Prediction check
+- Phase A (~2% risk): passed, as expected.
+- Phase B (~50% chance of at least one give-up): 0 give-ups this run; the coin landed well. The re-run stays as protection.
+- The check that actually failed was one nobody predicted: the environment (git), not the logic. A harness should fail with a clear message, and this one did.
+
+### CTO recording
+- 3-minute explanation for Halden's CTO: "Why your tickets won't duplicate, and what happens when your API goes down." Length: 2 min 53 s (inside 3 min).
+- Went well: all five points landed (the worry, API failures with proof, no duplicates with proof, at-least-once + 15-min check, the ask).
+- To improve next time: stuttered a lot. Same theme as Day 0.5 (fillers, pacing). Drill: pause instead of filling; know the first sentence of each point by heart; one practice run before recording.
+
+### Week 1 status
+**Complete.** All Definition of Done checks pass: chaos test 16/16, ADR-001 to ADR-003 committed, CTO recording done. Next: Day 8, Week 2 (staging → clean → mart in DuckDB).
+
+## 2026-12-18 · Day 8: clean the mess (staging → clean → mart)
+
+### Prediction (entity resolution, before lowercasing)
+- **Mine:** uppercase → merged; initials → review; shortened name and typo → missed. Lowest: shortened name (looks like a new name).
+- **Reasoning check:** Jaro-Winkler compares exact characters and rewards a shared beginning. It doesn't understand names, and 'a' ≠ 'A'. So uppercase likely scores lowest (~0.4-0.5, missed); a one-letter typo scores ~0.97 (auto); a shortened first name is a prefix of the full one (review or auto).
+- **Forecast:** auto ~200-250, review ~100-150, missed ~125 (uppercase); recall ~75% before lowercasing.
+
+### Build (run 1: raw names, no lowercasing)
+- `week02-data/`: run.py + 19 SQL files (stg → cln → er) into halden.duckdb; `run.py --report`.
+- **Clean layer matches the answer key exactly:** rows in = out in every table; 0 unparseable dates (4,011 / 3,926 / 4,063; 1,412 ambiguous DD/MM dates parsed day-first); 0 unmapped statuses (2,500 tickets, 10,652 event values remapped); 500 closed_at-before-opened_at flagged.
+- Added 20 hand-made **hard negatives** (different people, same phone), because the generated data has none, so precision was 100% by construction.
+
+### Entity resolution, run 1 (raw names)
+- Blocking on phone_key: all 500 true pairs were candidates (0 blocking misses).
+- auto 228 / review 60 / ignore 212 → recall 45.6% (57.6% incl. review). Precision 100% on true pairs.
+- By name variant: typo 100% auto; short_first 79% auto; **initial 0% auto** (avg 0.75); **uppercase 0%** (0.35-0.58: 'a' ≠ 'A').
+- **Hard negatives: 9 of 20 different people auto-merged.** Arjun/Arun Reddy 0.976; Prakash Nair father/son 1.000.
+- **Prediction check:** my uppercase reasoning (mis-ranked as "merged") was wrong; Claude's forecast was right on typo, short and uppercase, but wrong on initials (forecast near 0.92; actual 0 auto, 92 missed) and on overall recall (75% vs 45.6%).
+- **Lesson:** names alone can't separate duplicates from family members. Lowering the threshold to catch initials would merge more real people.
+
+### Prediction, run 2 (normalised names: lowercase, no dots, single spaces)
+- Uppercase: fixed. ✓ Identical after lowercasing → 1.000 → all 120 auto; recall ~45.6% → ~70%.
+- Initials: not helped. ✓ Mostly; the first name is replaced by a letter, a content change, not formatting.
+- 9 false merges: change. ✗ Likely unchanged: hard negatives are already in the same case and punctuation, so normalising changes both names identically.
+
+### Hour 2: ADR-004
+- `decisions/ADR-004-entity-resolution.md`: false merge = privacy incident, false split = duplicate message, so auto-merge needs phone + name ≥ 0.92 + a second match (same email or shared product serial). Initials and 0.80-0.92 go to review (call-centre team lead, 5 working days). Merges reversible (master_id + audit, never delete). Weekly: precision on 100 hand-labelled auto-merges (≥ 99%), review queue size/age, recall on confirmed duplicates.
+- Expect fewer auto-merges and a bigger review queue under the new rule; re-measure (run 3) before a pilot.
+
+### Day 8 status
+Done. Next: Day 9, SQL that answers money questions.
