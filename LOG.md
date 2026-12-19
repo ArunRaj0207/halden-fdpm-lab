@@ -583,3 +583,13 @@ Done. Next: Day 10, a permission model you can test (Supabase).
 - The 25-row truth table passed in every step, bugs included. Snapshot tests can't catch bugs that only happen on change; permission tests need "after X changes, Y can no longer…" cases.
 - The stale cache hurt two people: the old technician kept access (silent security leak) and the new technician was locked out (reported quickly). Bugs that block users get reported; bugs that only leak data don't.
 - Bad grants fail closed (a misspelt region grants nothing). Masking for finance is not built yet: can() decides, a view must still hide.
+
+### Hour 2: ADR-005 (access model)
+- Compared RBAC, ABAC and ReBAC on "a technician sees a customer's history only while they hold an open ticket". RBAC needs custom code; ABAC expresses it but policies sprawl; ReBAC expresses it natively.
+- **Decision:** ReBAC-style rules computed from live tables in `can()`, not a separate OpenFGA store (a second copy recreates the stale-assignment sync problem).
+- Revisit if auditors need routine "who can see X?" listings, or cross-company sharing appears.
+- **My answer on special cases:** I picked ReBAC as the one needing a special case. ✗ It's the reverse: RBAC needs one; ReBAC handles it because access follows the relationship.
+- Zoho mapping: suite-wide grants limited to some workspaces fell between each product's RBAC and the suite's rules; ReBAC would model it as one chain with inheritance.
+
+### Day 10 status
+Done. Next: Day 11, multi-tenant isolation with Row-Level Security.
