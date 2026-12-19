@@ -1,0 +1,22 @@
+{
+  "index": {
+    "owner + WHERE (no RLS)": 17.64,
+    "app_user, current_setting() per row": 17.63,
+    "app_user, (SELECT current_setting()) once": 17.7
+  },
+  "no_index": {
+    "owner + WHERE (no RLS)": 32.23,
+    "app_user, current_setting() per row": 59.24,
+    "app_user, (SELECT current_setting()) once": 33.3
+  },
+  "wall_index": {
+    "owner + WHERE (no RLS)": 136.7,
+    "app_user, current_setting() per row": 136.6,
+    "app_user, (SELECT current_setting()) once": 137.8
+  },
+  "wall_no_index": {
+    "owner + WHERE (no RLS)": 152.1,
+    "app_user, current_setting() per row": 177.7,
+    "app_user, (SELECT current_setting()) once": 152.3
+  }
+}
