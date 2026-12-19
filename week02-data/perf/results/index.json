@@ -1,0 +1,18 @@
+{
+  "slowest": "05_episodes",
+  "slowest_before_s": 27.45,
+  "slowest_after_s": 22.8,
+  "slowest_uses_index": false,
+  "slowest_workmem_s": 24.81,
+  "sorts_default": "external merge  Disk: 42424kB; external merge  Disk: 78104kB; external merge  Disk: 78104kB",
+  "sorts_workmem": "quicksort  Memory: 62543kB; external merge  Disk: 78072kB; external merge  Disk: 78072kB",
+  "workmem": "64MB",
+  "queue_before_server_ms": 29.27,
+  "queue_before_ms": 148.9,
+  "queue_plan_before": "Parallel Seq Scan on cln_service_tickets",
+  "index_size": "9256 kB",
+  "queue_after_server_ms": 0.12,
+  "queue_after_ms": 119.2,
+  "queue_plan_after": "Index Scan Backward using tickets_dist_updated on cln_service_tickets",
+  "round_trip_ms": 118.3
+}
