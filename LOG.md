@@ -670,3 +670,57 @@ Done. Next: Day 11, multi-tenant isolation with Row-Level Security.
 
 ### Day 11 status
 Done. Next: Day 12, PII, masking and audit.
+
+## 2026-12-19 · Day 12: PII, masking and audit
+
+### Predictions (about 1.5 of 5)
+1. **Other routes to finance:** I said ticket IDs in text fields, and phone numbers typed into the name field ("a dumb guess"). ½: the name field is a real, common leak (any free-text field carries PII). Missed: the audit log itself stores full before/after rows, notes and phones included, so it is a second PII store finance must not read.
+2. **What 100% recall doesn't prove:** spaced digits ✓ as a missed format. Missed the main point: a pattern written from the generator's format list, scored on the generator's data, is marking our own homework. Real recall needs a hand-made set of messy examples.
+3. **Wrong catches:** I said ticket IDs, address numbers, postcodes. ½: those don't match 10 digits starting 6-9; the real risks are serial, invoice and part numbers. Over-redacting a serial number breaks warranty checks, so precision matters as much as recall.
+4. **Hashed emails:** I said a hash is secure unless someone knows the key. ✗ A plain hash has no key; anyone can hash a list of known emails and match them (guess-and-match). Pseudonymous, not anonymous; still personal data under DPDP. Fix: keyed hash with the key out of finance's reach, or drop the field.
+5. **Audit log:** "anything not covered goes unnoticed" ½. Specifics: the owner and postgres can still delete; an admin can disable the trigger or TRUNCATE (no row triggers); triggers record changes, not reads, so "who saw the data?" is unanswered. Strong audit trails are shipped off the database.
+
+### Build
+- Claude Code built `week02-data/pii/` (`run_steps.py --step 0..7`, `--reset`, `build_answer_key.py`, `tests/test_pii.py`, `tests/hard_set.csv`) on its local Postgres 16. I run every step on Supabase (port 5432) with `uv run --env-file .env`; output saved in `week02-data/pii/supabase_run.txt`.
+- **First Supabase run failed** from step 1 on: `permission denied for schema extensions`. Supabase grants pgcrypto's schema to named roles only, and `postgres` can't pass that on. The local copy had granted it to everyone, so the bug never showed. Fix: the plain hash uses core `sha256()`; the keyed hash goes through `halden_private.hmac_sha256(data, key)`, owned by the connecting role. Lesson: a local stand-in has to copy the platform's grants, not just its version.
+
+### Step 1: finance view (finance_ro has the view only)
+| Version | finance_ro result |
+|---|---|
+| As specified: `security_invoker = true`, owned by halden_owner | **permission denied for table service_tickets** |
+| Fix: owned by `finance_view_owner` (NOLOGIN, NOBYPASSRLS, owns no tables) + `finance_all` SELECT policy for that role only | 25,000 rows, 14 distributors, no tenant set |
+- finance_ro: `customers` blocked, `service_tickets.tech_notes` blocked, `tech_notes` not in the view, `audit_log` blocked. app_user: the view blocked, own scope still DIST03 only.
+- Phone shown as `******` + last 4 digits: 0 rows break the pattern. finance_view_owner has column grants without `tech_notes` and no write privileges.
+- **Lesson:** security_invoker (Day 11's rule) is right for tenant views but can't work for a role that must not see the base tables. Masking needs a definer view owned by a role that is itself locked down.
+
+### Step 2: hash attack (attacker hashes the 9,472 known emails with plain SHA-256)
+| email_token | Finance rows re-identified | Distinct emails |
+|---|---|---|
+| sha256(lower(email)) | **24,211 of 24,211 (100%)** | 6,209 |
+| HMAC-SHA256 with a 32-byte key in `halden_private.pii_keys` | **0** | 0 |
+- Key generated in the database (`gen_random_bytes`), never in the repo, `.env` or output. finance_ro: `permission denied for schema halden_private`. Finance still gets 6,209 distinct tokens to group by. The admin role can always read the key; on Supabase, Vault is the stronger home.
+
+### Step 4: redact_pii recall and precision
+| Set | Recall | Precision |
+|---|---|---|
+| Data: 1,563 notes with a planted phone (of 19,540 notes) | 1.0000 | 1.0000 (0 false positives) |
+| Hard set: 25 hand-written notes | **0.3529** (6/17) | **0.4615** (6/13) |
+- Ground truth: `build_answer_key.py` re-runs `generate.py` (seed 42) and records each planted phone; the regenerated CSV is byte-identical to `data/raw`. No regex involved.
+- Hard set misses: spaced/dashed digits (5), numbers in words (3), STD landlines (3). Wrong catches: 10/12-digit serials, invoice and part numbers starting 6-9 (7). Caught: phone in a name field, phone glued to text, email, Aadhaar.
+- Bug found by the tests: `+919876543210` (a DATA_CARD format the generator never emits) became `+[ID]`. Fixed: the ID pattern may not follow `+`. A bare `919876543210` is still read as [ID].
+
+### Steps 5-6: audit log and attacks (everything rolled back)
+| Attack | Result |
+|---|---|
+| app_user: DELETE / UPDATE / TRUNCATE / forged INSERT on audit_log | blocked (permission denied) |
+| app_user: call audit_row(), DISABLE TRIGGER | blocked |
+| (a) postgres: DISABLE TRIGGER, update, ENABLE | **not logged** (2 / 2 rows) |
+| (b) postgres: TRUNCATE service_tickets, rollback | **not logged** (row triggers don't fire on TRUNCATE) |
+| (c) app_user: SELECT a customer's phone | **not logged** (triggers can't see reads) |
+- Actor fallback: `coalesce(app.user_id, session_user)` gives `postgres`; with current_user it gives `audit_owner` for every caller, because the trigger runs as its owner.
+- Bug found: a DELETE as halden_owner removed 0 rows. FORCE RLS filters the owner too when no tenant is set. Fixed in the demo and the test.
+- Audit PII leak: the trigger copied `tech_notes` with phones into old_row/new_row, so audit_log was a second PII store. Fixed: notes stored through `redact_pii()`. Supabase: 0 audit rows with PII. Trade-off: the log shows a note changed, not its raw value, and inherits the hard-set misses.
+
+### Tests
+- `tests/test_pii.py`: **32 passed** on Supabase (61.9 s; 1.1 s locally, the difference is network). Day 14 isolation total: 17 (Day 11) + 32 = **49**. Both suites pass in either order.
+- Step 7's teardown removes the Day 11 and Day 12 setup; run step 0 to restore Day 11.
