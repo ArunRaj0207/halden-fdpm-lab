@@ -1,0 +1,66 @@
+{
+  "server": "Postgres 17.12",
+  "marts": {
+    "01_close_hours": {
+      "median": 1.0221066669910215,
+      "runs": [
+        1.127057750010863,
+        1.0160741670406424,
+        1.0221066669910215
+      ],
+      "compare": "same (2 rows differ by one rounding unit)",
+      "asserts": 1
+    },
+    "02_first_time_fix": {
+      "median": 7.91342799999984,
+      "runs": [
+        7.91342799999984,
+        7.922648292034864,
+        7.73639566602651
+      ],
+      "compare": "identical",
+      "asserts": 2
+    },
+    "03_repeat_failures": {
+      "median": 1.298993291973602,
+      "runs": [
+        1.296047457959503,
+        1.298993291973602,
+        1.319624959025532
+      ],
+      "compare": "same rows, different order",
+      "asserts": 2
+    },
+    "04_tech_leaderboard": {
+      "median": 6.147547958011273,
+      "runs": [
+        6.147547958011273,
+        6.280900458979886,
+        6.099295999971218
+      ],
+      "compare": "identical",
+      "asserts": 3
+    },
+    "05_episodes": {
+      "median": 19.717787291971035,
+      "runs": [
+        19.066913125046995,
+        19.717787291971035,
+        20.560132665967103
+      ],
+      "compare": "identical",
+      "asserts": 2
+    },
+    "06_leakage": {
+      "median": 4.866194750007708,
+      "runs": [
+        5.038331624993589,
+        4.866194750007708,
+        4.773324625042733
+      ],
+      "compare": "identical",
+      "asserts": 5
+    }
+  },
+  "slowest": "05_episodes"
+}
