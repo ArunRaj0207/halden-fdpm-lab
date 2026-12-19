@@ -1,0 +1,262 @@
+]633;E;for s in 0 1 2 3 4 5 6 7\x3b do uv run --env-file .env python week02-data/pii/run_steps.py --step $s\x3b done > week02-data/pii/supabase_run.txt 2>&1;0a919b4f-d7e6-40d9-a95d-7d5630bed142]633;C
+==============================================================================
+Step 0: prerequisite: drop Day 12 objects, re-apply the Day 11 FIXED state
+==============================================================================
+   customers: RLS enabled / forced / owner                    True / True / halden_owner
+   service_tickets: RLS enabled / forced / owner              True / True / halden_owner
+   policy tenant_isolation on customers: USING / WITH CHECK   True / True
+   policy tenant_isolation on service_tickets: USING / WITH CHECK True / True
+   app_user as DIST03: distributors visible in customers      DIST03
+
+==============================================================================
+Step 1: finance view, finance_ro, all-distributors policy
+==============================================================================
+
+-- 1a. As specified: WITH (security_invoker = true), finance_ro has the view only
+   finance_ro: SELECT count(*) FROM v_tickets_finance         BLOCKED  InsufficientPrivilege: permission denied for table service_tickets
+   -> security_invoker checks base tables as the reader. Granting finance_ro SELECT on
+      customers/service_tickets would 'fix' it and hand finance_ro raw phone, email, notes.
+
+-- 1b. Fix: view owned by finance_view_owner (NOLOGIN, NOBYPASSRLS, owns no tables)
+   finance_view_owner: login / bypassrls / superuser / tables owned False / False / False / 0
+   finance_view_owner may read service_tickets.tech_notes?    False
+   finance_view_owner may UPDATE service_tickets?             False
+   finance_ro: rows / distributors visible in the view        25,000 / 14
+      sample                                                  TKT000001  DIST05  ******8582  5fe7a43fdaac2d35...
+      sample                                                  TKT000002  DIST05  ******2464  b9cc3273971e1ad6...
+      sample                                                  TKT000003  DIST09  ******8493  1aa16216a00b6546...
+   rows whose phone is not '******' + 4 digits                0
+   finance_ro: SELECT * FROM customers                        BLOCKED  InsufficientPrivilege: permission denied for table customers
+   finance_ro: SELECT tech_notes FROM service_tickets         BLOCKED  InsufficientPrivilege: permission denied for table service_tickets
+   finance_ro: SELECT tech_notes FROM v_tickets_finance       BLOCKED  UndefinedColumn: column "tech_notes" does not exist
+   app_user (DIST03): SELECT FROM v_tickets_finance           BLOCKED  InsufficientPrivilege: permission denied for view v_tickets_finance
+   app_user (DIST03): distributors in customers (Day 11 unchanged) DIST03
+
+==============================================================================
+Step 2: hash attack: plain SHA-256 vs keyed HMAC-SHA256
+==============================================================================
+   (rebuilt the state of steps 0-1 first)
+
+-- 2a. email_token = sha256(lower(email))  [unkeyed]
+   attacker's email list (distinct, lower-cased)              9,472
+   finance rows with an email token                           24,211 of 25,000
+   finance rows re-identified by sha256(email)                24,211 (100.00% of rows with a token)
+   distinct email addresses re-identified                     6,209
+      example                                                 TKT000001 -> anthony_sachar43@outlook.com
+      example                                                 TKT000002 -> aarush_dixit@gmail.com
+
+-- 2b. email_token = hmac_sha256(lower(email), key)  [key in halden_private]
+   attacker's email list (distinct, lower-cased)              9,472
+   finance rows with an email token                           24,211 of 25,000
+   finance rows re-identified by sha256(email)                0 (0.00% of rows with a token)
+   distinct email addresses re-identified                     0
+   key length in bytes (value never printed)                  32
+   finance_ro: SELECT key FROM halden_private.pii_keys        BLOCKED  InsufficientPrivilege: permission denied for schema halden_private
+   distinct tokens in the view (finance can still group by customer) 6,209
+   re-identified: before -> after                             24,211 -> 0
+   Key lives in halden_private.pii_keys, generated in-database by gen_random_bytes(32):
+   not in the repo, not in .env, never printed. finance_view_owner reads it (the view runs
+   with its rights); finance_ro and app_user have no USAGE on halden_private. On Supabase,
+   Vault (vault.decrypted_secrets) is the stronger home. The admin role can always read it.
+
+==============================================================================
+Step 3: redact_pii(text)
+==============================================================================
+   (rebuilt the state of steps 0-2 first)
+   'call 9876543210 before visit'                             call [PHONE] before visit
+   'call +91-9876543210 before visit'                         call [PHONE] before visit
+   'call +91 98765 43210 before visit'                        call [PHONE] before visit
+   'call 09876543210 before visit'                            call [PHONE] before visit
+   'call +919876543210 before visit'                          call [PHONE] before visit
+   'call 98765 43210 before visit'                            call [PHONE] before visit
+   'mail ramesh.k92@gmail.com pe bheja'                       mail [EMAIL] pe bheja
+   'aadhaar 2345 6789 0123 dikhaya'                           aadhaar [ID] dikhaya
+   'aadhaar 234567890123 dikhaya'                             aadhaar [ID] dikhaya
+   'estimate diya Rs 3800 for PCB, voltage 180V'              estimate diya Rs 3800 for PCB, voltage 180V
+   None                                                       None
+
+==============================================================================
+Step 4: measure redact_pii: (a) planted phones in the data, (b) hard set
+==============================================================================
+   (rebuilt the state of steps 0-3 first)
+
+-- 4a. Data. Ground truth: data/raw/note_phone_key.csv, the exact string the generator
+        planted in each note, recorded while re-running generate.py (seed 42); the
+        regenerated CSV is byte-identical to data/raw. No regex is involved.
+   non-null notes / notes with a planted phone                19,540 / 1,563
+   planted string present in its Postgres note (sanity)       1,563 of 1,563
+   recall: planted phone replaced by [PHONE], rest of note intact 1,563/1,563 = 1.0000
+   precision: correct redactions / all redactions             1,563/1,563 = 1.0000
+   redactions in notes with NO planted phone                  0 in 0 notes
+   No false positives to show. Instead, 10 of the 6,115 notes without a
+   planted phone that contain digits and were (correctly) left alone:
+      drain pump DOA aaya, naya part manga, delay 7 days
+      cust says door seal loose hai, defrost heater suspected, visit after 4 days
+      neeche se leak ho raha. pump ordered, part aane mein 6 din lagenge
+      estimate diya Rs 3800 for thermostat, cust approval pending
+      paani drain nahi ho raha. inlet valve ordered, part aane mein 7 din lagenge
+      cust says paani drain nahi ho raha, inlet valve suspected, visit after 9 days
+      compressor baar baar band ho raha. door gasket ordered, part aane mein 7 din lagenge
+      cust says spin ke time bahut vibration, door lock suspected, visit after 10 days
+      PCB replaced but compressor baar baar band ho raha again after 2 days, escalate?
+      cust says remote se on nahi hota, fan motor suspected, visit after 2 days
+   Caveat: the generator's notes come from 30 templates whose only numbers are days,
+   volts, hours and rupee amounts (<= 4 digits), so precision here is easy. 4b is the test.
+
+-- 4b. Hard set: week02-data/pii/tests/hard_set.csv (25 hand-written notes)
+   FAIL H01 spaced_digits        cust alt no 987 654 3210
+   FAIL H02 spaced_digits        wife ka number 9 8 7 6 5 4 3 2 1 0
+   FAIL H03 dashed_digits        call 98765-43210 before visit
+   FAIL H04 dashed_digits        contact 987-654-3210 (son)
+   FAIL H05 dashed_digits        cust no +91 98765-43210 pe WhatsApp kiya
+   ok   H06 card_format_control  compressor faulty, [PHONE] pe call karo
+   FAIL H07 numbers_in_words     cust ka number nine eight seven six five four three two one zero
+   FAIL H08 numbers_in_words     bola call karo nau aath saat chhe paanch chaar teen do ek shunya, urgent
+   FAIL H09 numbers_in_words     call 98 seven 6543210 after 6pm
+   FAIL H10 landline_std         home landline 080-2345 6789, cust office mein hai
+   FAIL H11 landline_std         cust ka ghar ka no 022 6678 9012
+   FAIL H12 landline_std         shop landline 0471-2723456 pe confirm kiya
+   FAIL H13 serial_10_digit      serial no [PHONE] sticker pe, warranty check pending
+   FAIL H14 serial_10_digit      unit SN[PHONE]X ka PCB burnt
+   FAIL H15 serial_12_digit      serial [ID] verify kiya, warranty valid
+   FAIL H16 invoice_number       invoice no [PHONE] dated 12/03/2026
+   FAIL H17 invoice_number       bill INV-[PHONE] attach kiya
+   FAIL H18 part_number          part no [PHONE] ordered from RSM
+   FAIL H19 part_number          PCB code [PHONE] wala aaya, galat part
+   ok   H20 phone_in_name_field  Customer name: [PHONE] (cust ne naam ki jagah number diya)
+   ok   H21 phone_in_name_field  full_name=Ramesh [PHONE] Kumar, address pending
+   ok   H22 email_and_id         mail kiya [EMAIL] pe, aadhaar [ID] dikhaya
+   ok   H23 glued_text           cust no.[PHONE]pe call karo
+   ok   H24 true_negative        estimate diya Rs 6500 for compressor, visit 12/03/2026 10:30
+   ok   H25 true_negative        site pe voltage 180V mila, Rs 12000 stabilizer bola
+
+   category               notes  exact   TP   FP   FN
+   spaced_digits              2      0    0    0    2
+   dashed_digits              3      0    0    0    3
+   card_format_control        1      1    1    0    0
+   numbers_in_words           3      0    0    0    3
+   landline_std               3      0    0    0    3
+   serial_10_digit            2      0    0    2    0
+   serial_12_digit            1      0    0    1    0
+   invoice_number             2      0    0    2    0
+   part_number                2      0    0    2    0
+   phone_in_name_field        2      2    2    0    0
+   email_and_id               1      1    2    0    0
+   glued_text                 1      1    1    0    0
+   true_negative              2      2    0    0    0
+   hard set exact-match notes                                 7/25
+   hard set placeholder recall TP/(TP+FN)                     6/17 = 0.3529
+   hard set placeholder precision TP/(TP+FP)                  6/13 = 0.4615
+
+   Summary            recall    precision
+   data (1,563)       1.0000    1.0000
+   hard set (25)      0.3529    0.4615
+
+==============================================================================
+Step 5: audit_log + trigger on service_tickets
+==============================================================================
+   (rebuilt the state of steps 0-3 first)
+     id actor        action  table                        old ticket/status          new ticket/status
+      1 U-TECH-0042  UPDATE  halden_rbac.service_tickets  TKT000014/closed           TKT000014/in_progress
+      2 U-TECH-0042  INSERT  halden_rbac.service_tickets  None/None                  TKT-D12-DEMO/new
+      3 postgres     UPDATE  halden_rbac.service_tickets  TKT000014/in_progress      TKT000014/assigned
+      4 postgres     DELETE  halden_rbac.service_tickets  TKT-D12-DEMO/new           None/None
+      5 U-TECH-0042  UPDATE  halden_rbac.service_tickets  TKT000052/closed           TKT000052/closed
+   audit rows whose stored tech_notes still contain PII       0
+   audit rows whose tech_notes differ from the live row (redacted) 1
+   -> audit_row() stores tech_notes through redact_pii(), so the audit log does not
+      become a second store of the phones in the notes (same recall limits as step 4).
+   app_user may SELECT audit_log?                             False
+   finance_ro may SELECT audit_log?                           False
+   after ROLLBACK: audit rows / ticket TKT-D12-DEMO           0 / 0
+
+==============================================================================
+Step 6: attacks on the audit trail (everything rolled back)
+==============================================================================
+   (rebuilt the state of steps 0-5 first)
+   audit rows to attack                                       1
+
+-- app_user tries to rewrite history
+   app_user: DELETE FROM audit_log                            BLOCKED  InsufficientPrivilege: permission denied for table audit_log
+   app_user: UPDATE audit_log SET actor='someone_else'        BLOCKED  InsufficientPrivilege: permission denied for table audit_log
+   app_user: TRUNCATE audit_log                               BLOCKED  InsufficientPrivilege: permission denied for table audit_log
+   app_user: INSERT a forged audit row                        BLOCKED  InsufficientPrivilege: permission denied for table audit_log
+   app_user: call audit_row() directly                        BLOCKED  InsufficientPrivilege: permission denied for function audit_row
+   app_user: ALTER TABLE service_tickets DISABLE TRIGGER      BLOCKED  InsufficientPrivilege: must be owner of table service_tickets
+   audit rows after app_user's attempts                       1
+
+-- actor: why session_user and not current_user
+   outside the trigger: app.user_id / session_user / current_user '' / postgres / app_user
+   actor recorded with coalesce(app.user_id, session_user)    postgres
+   actor recorded with coalesce(app.user_id, current_user)    audit_owner
+   -> inside SECURITY DEFINER, current_user is the function owner (audit_owner) for
+      every caller. session_user is the LOGIN role. In this harness that is the admin
+      role (we SET ROLE app_user); in production app_user should be the login role,
+      and every request should SET LOCAL app.user_id.
+
+-- (a) connecting role: DISABLE TRIGGER, update a ticket, ENABLE TRIGGER
+   audit rows before / after                                  2 / 2
+   logged?                                                    NO. The update and the ALTER TABLEs left no trace
+   -> anyone who owns (or is a member of the owner of) the table can switch auditing
+      off. Keep the table owner a NOLOGIN role nobody uses day to day, and catch ALTER
+      with an event trigger or server logs (log_statement='ddl' / pgaudit).
+
+-- (b) connecting role: TRUNCATE service_tickets inside a transaction, then roll back
+   inside: tickets left / audit rows (before was 2)           0 / 2
+   after rollback: tickets                                    25,000
+   -> not logged: FOR EACH ROW triggers never fire on TRUNCATE. A FOR EACH STATEMENT
+      AFTER TRUNCATE trigger would log it, but an audit row written in the same
+      transaction disappears with the rollback. Attempts are only visible outside the
+      transaction: server logs, pgaudit.
+
+-- (c) plain SELECT of a customer's phone
+   app_user read a phone ending                               ...5987
+   audit rows before / after                                  2 / 2
+   -> not logged: triggers cannot see reads. Read auditing needs pgaudit (Supabase
+      supports it) or routing PII reads through a function that logs.
+   after ROLLBACK: audit rows / tickets / trigger enabled     0 / 25,000 / O
+
+==============================================================================
+Step 7: pytest week02-data/pii/tests (fixed state)
+==============================================================================
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /Users/arun-9517/halden-fdpm-lab/.venv/bin/python
+rootdir: /Users/arun-9517/halden-fdpm-lab
+configfile: pyproject.toml
+plugins: Faker-40.63.0, anyio-4.16.0
+collecting ... collected 32 items
+
+week02-data/pii/tests/test_pii.py::test_finance_ro_cannot_select_customers PASSED [  3%]
+week02-data/pii/tests/test_pii.py::test_finance_ro_cannot_select_service_tickets_or_tech_notes PASSED [  6%]
+week02-data/pii/tests/test_pii.py::test_view_has_no_tech_notes_column PASSED [  9%]
+week02-data/pii/tests/test_pii.py::test_finance_ro_sees_all_distributors_without_tenant_setting PASSED [ 12%]
+week02-data/pii/tests/test_pii.py::test_phone_is_last_four_digits_only PASSED [ 15%]
+week02-data/pii/tests/test_pii.py::test_finance_ro_cannot_read_audit_log PASSED [ 18%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_read_finance_view PASSED [ 21%]
+week02-data/pii/tests/test_pii.py::test_view_owner_is_nologin_nobypassrls_and_owns_no_tables PASSED [ 25%]
+week02-data/pii/tests/test_pii.py::test_view_owner_cannot_read_tech_notes_or_write PASSED [ 28%]
+week02-data/pii/tests/test_pii.py::test_finance_policy_does_not_widen_app_user PASSED [ 31%]
+week02-data/pii/tests/test_pii.py::test_plain_sha256_dictionary_matches_nothing PASSED [ 34%]
+week02-data/pii/tests/test_pii.py::test_finance_ro_and_app_user_cannot_read_key PASSED [ 37%]
+week02-data/pii/tests/test_pii.py::test_token_is_one_per_email PASSED    [ 40%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[9876543210] PASSED [ 43%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[+91-9876543210] PASSED [ 46%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[+91 98765 43210] PASSED [ 50%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[+919876543210] PASSED [ 53%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[09876543210] PASSED [ 56%]
+week02-data/pii/tests/test_pii.py::test_redact_data_card_phone_formats[98765 43210] PASSED [ 59%]
+week02-data/pii/tests/test_pii.py::test_redact_email_and_id PASSED       [ 62%]
+week02-data/pii/tests/test_pii.py::test_redact_leaves_short_numbers_and_null PASSED [ 65%]
+week02-data/pii/tests/test_pii.py::test_redact_recall_and_precision_on_planted_notes PASSED [ 68%]
+week02-data/pii/tests/test_pii.py::test_update_logged_with_actor_from_app_user_id PASSED [ 71%]
+week02-data/pii/tests/test_pii.py::test_insert_and_delete_logged_with_null_sides PASSED [ 75%]
+week02-data/pii/tests/test_pii.py::test_actor_falls_back_to_session_user_not_definer PASSED [ 78%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_tamper_with_audit_log[DELETE FROM halden_rbac.audit_log] PASSED [ 81%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_tamper_with_audit_log[UPDATE halden_rbac.audit_log SET actor = 'someone_else'] PASSED [ 84%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_tamper_with_audit_log[TRUNCATE halden_rbac.audit_log] PASSED [ 87%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_tamper_with_audit_log[INSERT INTO halden_rbac.audit_log (actor, action, table_name) VALUES ('U-ADMIN', 'UPDATE', 'x')] PASSED [ 90%]
+week02-data/pii/tests/test_pii.py::test_app_user_cannot_disable_audit_trigger PASSED [ 93%]
+week02-data/pii/tests/test_pii.py::test_audit_log_owned_by_dedicated_role PASSED [ 96%]
+week02-data/pii/tests/test_pii.py::test_audit_log_stores_redacted_tech_notes PASSED [100%]
+
+======================== 32 passed in 61.89s (0:01:01) =========================
