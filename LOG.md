@@ -662,3 +662,11 @@ Done. Next: Day 11, multi-tenant isolation with Row-Level Security.
 - **My explanations:** (1) "no cache-clear mechanism" ✓ cause; result: DIST03 counted DIST05's 1,761 tickets. (2) "complete permissions" ✗: B inherited the role app_user (restricted here; an admin role would leak further). (3) "exactly its permissions limit" ✗ too vague: 0 rows, because the transaction-local tenant is wiped at commit and an empty tenant matches nothing. A fresh connection behaves like B', which is why single-connection tests miss the bleed.
 - **Gap found in the fix:** after commit the connection returns to `postgres` (BYPASSRLS). A request that forgets SET LOCAL ROLE would bypass RLS entirely (all 25,000). Real fix: the app logs in as a non-owner role without BYPASSRLS, so a forgotten step can only ever yield 0 rows. Same lesson as attack 1.
 - **Open finding, deferred to Day 14:** add a test that forgets SET LOCAL ROLE (expect 0 rows; fails today) and an app login role without BYPASSRLS to make it pass.
+
+### Hour 2: ADR-006 (tenant isolation)
+- Kerala Cool Air wants "physically separate" data. Decision: pool (shared tables + RLS) for all; for Kerala Cool Air, evidence first (isolation suite, attack log, audit trail), and a paid silo only if a real requirement remains.
+- Likely concerns to test in discovery: competitors seeing their customers, a contract or legal clause, a past incident (each with a past-event question). Left out "negotiating leverage" as an assumption, though it's worth keeping in mind.
+- If the hybrid happens, the release process must handle: every change deployed twice, the silo lagging versions (max one release), a pipeline for HQ reports, separate backups and monitoring.
+
+### Day 11 status
+Done. Next: Day 12, PII, masking and audit.
