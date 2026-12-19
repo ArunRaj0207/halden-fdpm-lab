@@ -4,6 +4,8 @@ __pycache__/
 *.duckdb
 chroma/
 data/raw/
+# Day 13: 2.1M-ticket set, regenerate with week02-data/perf/scale_generate.py
+data/raw_2m/
 
 .DS_Store
 orientation/cache/
