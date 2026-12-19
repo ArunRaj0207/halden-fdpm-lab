@@ -558,3 +558,28 @@ Done. Next: Day 9, SQL that answers money questions.
 
 ### Day 9 status
 Done. Next: Day 10, a permission model you can test (Supabase).
+
+## 2026-12-19 · Day 10: a permission model you can test
+
+### Predictions
+1. **Stale grant:** I argued it's by design: a promoted manager may cover both regions, and the system shouldn't assume intent. ✓ on the data model. Missed: why nobody notices. Excess access is silent (nobody reports seeing too much), so it accumulates ("access creep"). Fix the workflow, not the model: separate "transfer" and "add region" operations, grants with review dates, periodic access reviews.
+2. **Stale assignment:** check the current assignment on the server at the moment of the write, never the app's cached copy. ✓ Offline updates are queued and rejected or flagged if the ticket was reassigned meanwhile.
+3. **"Bug 2 is handled by unique keys":** ✗ conflated idempotency ("same request again?") with authorisation ("still allowed?"). A reassigned technician's update can have a valid key for a real ticket. Permission caching (tokens, in-memory) makes bug 2 common.
+4. **Offline queued update for a reassigned ticket:** I said: distributor or Halden support calls the technician. ✓ as prevention, but missed what the system does when prevention fails (no signal, visit already done). Server rejects the write (live assignment check), but a plain rejection loses real work (parts, fix, signature). Full answer: prevent (notify, then call), enforce (reject on the server), recover (conflict queue reviewed by the distributor admin, so the work isn't lost).
+
+### Build
+- Postgres permission model in its own `halden_rbac` schema (not `public`, which Supabase exposes as a web API). 5 roles, 11 users, `can(user, action, resource_type, resource_id)` reading live state. Loaded 14 distributors, 10,000 customers, 25,000 tickets.
+- Technician read_pii limited to open tickets + 7 days after close.
+
+### Result
+| Step | Migrations | Result |
+|---|---|---|
+| 1 | 01–04 (both bugs) | 27 passed, 2 failed (stale grant, stale assignment) |
+| 2 | + 05 transfer replaces grant | 28 passed, 1 failed |
+| 3 | + 06 can() reads live assignee, cache dropped | 29 passed |
+- Supabase run: <fill in: same result? yes/no>
+
+### Lessons
+- The 25-row truth table passed in every step, bugs included. Snapshot tests can't catch bugs that only happen on change; permission tests need "after X changes, Y can no longer…" cases.
+- The stale cache hurt two people: the old technician kept access (silent security leak) and the new technician was locked out (reported quickly). Bugs that block users get reported; bugs that only leak data don't.
+- Bad grants fail closed (a misspelt region grants nothing). Masking for finance is not built yet: can() decides, a view must still hide.
