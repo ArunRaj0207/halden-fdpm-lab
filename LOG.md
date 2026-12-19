@@ -724,3 +724,13 @@ Done. Next: Day 12, PII, masking and audit.
 ### Tests
 - `tests/test_pii.py`: **32 passed** on Supabase (61.9 s; 1.1 s locally, the difference is network). Day 14 isolation total: 17 (Day 11) + 32 = **49**. Both suites pass in either order.
 - Step 7's teardown removes the Day 11 and Day 12 setup; run step 0 to restore Day 11.
+
+### Hour 2: pre-pilot data-handling one-pager
+- Written to Halden InfoSec: `decisions/day12-data-handling.md`.
+- **My calls:** the LLM gets redacted notes + non-PII fields (SKU, category, dates, warranty status), never contact details; a paid API with a DPA and no-training terms (free tiers for synthetic data only); data kept for the pilot + 30 days, then deleted with a signed certificate; access for named people only, individual logins with MFA, reviewed weekly.
+- Redaction runs inside Halden's network, before the extract leaves. Because it caught only 35% of the hard set, it is one layer, not the guarantee: the no-training contract and a hand review of the evaluation set back it up.
+- Destroying the HMAC key at pilot end makes every customer token unlinkable, even in a copy we missed.
+- DPDP: Halden is the data fiduciary, the pilot team a processor under contract. Consent basis and transfer abroad are counsel's call, not mine.
+
+### Day 12 status
+Done. Next: Day 13, performance at realistic scale.
