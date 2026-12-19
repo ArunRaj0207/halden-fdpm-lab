@@ -734,3 +734,51 @@ Done. Next: Day 12, PII, masking and audit.
 
 ### Day 12 status
 Done. Next: Day 13, performance at realistic scale.
+
+## 2026-12-20 · Day 13: performance at realistic scale
+
+### Build
+- Claude Code built `week02-data/perf/` (`run_steps.py --step 1..7`, `--reset`, `scale_generate.py`, `perflib.py`, six Postgres ports in `pg_marts/`). Steps 1-3 run on my Mac (no database); steps 4-7 on Supabase (Postgres 17.12). Results in `week02-data/perf/results/` (`timings.md` + JSON + the EXPLAIN plan).
+- **Scale:** customers, registrations and tickets all ×84 (840,000 / 1,008,000 / 2,100,000), so per-customer and per-appliance ratios stay realistic; 9,982,006 events. Distributors, products and 1,100 technicians stay fixed. Written to `data/raw_2m/` (gitignored); `data/raw` stays the answer key.
+- **Generation in chunks:** one run would need ~13 GB of memory (every ticket and event is a Python dict). 10 chunks of 210,000 at the same defect rates, then DuckDB renumbers IDs across chunks: ~4 min, 3.7 GB peak, two runs byte-identical.
+- **DuckDB build at 2.1M:** the Day 8 layers ran unchanged in ~26 s. 0 unmapped statuses, 42,000 closed-before-opened, ER found exactly the 42,000 planted duplicate pairs.
+- **300k slice:** every 7th ticket (exactly 300,000, all dates and distributors) with its 1,427,845 events, 223,251 customers and 259,499 registrations. Postgres gets only the columns the queries read: the full slice was 363 MB, too close to the 500 MB free cap; trimmed, 271 MB. Side effect: no names, phones, emails or notes in Supabase. Step 4 refuses to load if the database would pass 450 MB.
+
+### Timings (median of 3 after 1 warm-up; Mac arm64, DuckDB 2.0.1; Supabase free tier)
+| Query | DuckDB 2.1M | DuckDB 300k | Postgres 300k | Postgres ÷ DuckDB |
+|---|---|---|---|---|
+| 01 close hours | 0.026 s | 0.011 s | 1.022 s | 93× |
+| 02 first-time fix | 1.026 s | 0.137 s | 7.913 s | 58× |
+| 03 repeat failures | 0.162 s | 0.034 s | 1.299 s | 38× |
+| 04 tech leaderboard | 0.621 s | 0.086 s | 6.148 s | 72× |
+| 05 episodes | 2.470 s | 0.331 s | 19.718 s | 60× |
+| 06 leakage | 0.177 s | 0.033 s | 4.866 s | 149× |
+- 7× the rows cost DuckDB 2.4-7.5× the time; every row-count assertion held at 2.1M.
+- Each Postgres port is checked against DuckDB on the same 300k rows before timing: 4 identical; 01 differs by one rounding unit on 2 rows (Postgres rounds exact decimals, DuckDB binary floats); 03 same rows in a different order: `ORDER BY category = 'ALL'` binds to the output column in Postgres and the input column in DuckDB.
+
+### Step 6: EXPLAIN and the (distributor_id, updated_at) index
+| Query | Before index | After index |
+|---|---|---|
+| Agent queue (DIST03, updated since 1 Nov, top 50), database time | 29.27 ms | **0.12 ms** (Index Scan Backward) |
+| Same, wall clock from my Mac | 148.9 ms | 119.2 ms (round trip alone: 118.3 ms) |
+| 05 episodes (one EXPLAIN ANALYZE run) | 27.45 s | 22.8 s, index not used |
+- 05's plan: seq scans on all three tables (events alone 4.7 s on Supabase vs 0.8 s locally: 0.5 GB RAM can't cache a 159 MB table) and three sorts spilling to disk (42 + 78 + 78 MB).
+- work_mem 64 MB: only the smallest sort fits in memory; 24.81 s, no gain. A whole-table analytical query needs a different store, not an index or more memory.
+- **Mistake, fixed:** 256 MB work_mem hung the run on Supabase (three sorts × 256 MB on a ~0.5 GB server → swap). Now 64 MB, one EXPLAIN ANALYZE per measurement, results saved after each sub-step.
+
+### Step 7: RLS overhead (DIST03 dashboard, database time)
+| Variant | With index | Without index |
+|---|---|---|
+| owner, no RLS | 17.64 ms | 32.23 ms |
+| RLS, plain `current_setting()` | 17.63 ms | **59.24 ms (+84%)** |
+| RLS, `(SELECT current_setting())` | 17.70 ms | 33.30 ms (+3%) |
+- With the index the setting is read once to probe it, so RLS is free. Without it the plain form runs once per scanned row; the subselect becomes an InitPlan run once per query.
+- **Measurement flaw, fixed:** the first Supabase run timed small queries from the Mac, so ~118 ms of network hid the index and RLS effects (148 → 120 ms; all RLS variants ~140 ms). Steps 6-7 now report EXPLAIN ANALYZE execution time, with wall clock alongside. Lesson: separate database time from what the user waits for; an index only shrinks the first.
+
+### Hour 2: ADR-007 (where the AI pipeline reads from)
+- Written as **Proposed**: `decisions/ADR-007-pipeline-read-source.md`. Drafted by Claude Code at my request to wrap up the day; my own review and calls still to come.
+- Draft decision: **pilot** = nightly Parquet extract into DuckDB (redacted and column-trimmed inside Halden's network, per Day 12) + a 15-minute intraday feed of changed tickets through the CRM REST facade (Week 1 `updated_since` cursor; the Day 13 index pattern). **Production** = CDC into a separate columnar store.
+- Why they differ: the pilot optimises for InfoSec approval and build time; production for freshness and zero load on Halden's database. A 118 ms round trip is a floor no option removes: host the pilot store near the pipeline.
+
+### Day 13 status
+Done (ADR-007 pending my review). Next: Day 14, Definition of Done (isolation audit).
