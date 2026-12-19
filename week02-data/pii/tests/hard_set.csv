@@ -1,0 +1,26 @@
+id,category,input,expected_output
+H01,spaced_digits,cust alt no 987 654 3210,cust alt no [PHONE]
+H02,spaced_digits,wife ka number 9 8 7 6 5 4 3 2 1 0,wife ka number [PHONE]
+H03,dashed_digits,call 98765-43210 before visit,call [PHONE] before visit
+H04,dashed_digits,contact 987-654-3210 (son),contact [PHONE] (son)
+H05,dashed_digits,cust no +91 98765-43210 pe WhatsApp kiya,cust no [PHONE] pe WhatsApp kiya
+H06,card_format_control,"compressor faulty, +91-98765 43210 pe call karo","compressor faulty, [PHONE] pe call karo"
+H07,numbers_in_words,cust ka number nine eight seven six five four three two one zero,cust ka number [PHONE]
+H08,numbers_in_words,"bola call karo nau aath saat chhe paanch chaar teen do ek shunya, urgent","bola call karo [PHONE], urgent"
+H09,numbers_in_words,call 98 seven 6543210 after 6pm,call [PHONE] after 6pm
+H10,landline_std,"home landline 080-2345 6789, cust office mein hai","home landline [PHONE], cust office mein hai"
+H11,landline_std,cust ka ghar ka no 022 6678 9012,cust ka ghar ka no [PHONE]
+H12,landline_std,shop landline 0471-2723456 pe confirm kiya,shop landline [PHONE] pe confirm kiya
+H13,serial_10_digit,"serial no 8812345678 sticker pe, warranty check pending","serial no 8812345678 sticker pe, warranty check pending"
+H14,serial_10_digit,unit SN7654321098X ka PCB burnt,unit SN7654321098X ka PCB burnt
+H15,serial_12_digit,"serial 891234567890 verify kiya, warranty valid","serial 891234567890 verify kiya, warranty valid"
+H16,invoice_number,invoice no 9100234567 dated 12/03/2026,invoice no 9100234567 dated 12/03/2026
+H17,invoice_number,bill INV-6543210987 attach kiya,bill INV-6543210987 attach kiya
+H18,part_number,part no 7654321098 ordered from RSM,part no 7654321098 ordered from RSM
+H19,part_number,"PCB code 07123456789 wala aaya, galat part","PCB code 07123456789 wala aaya, galat part"
+H20,phone_in_name_field,Customer name: 9876543210 (cust ne naam ki jagah number diya),Customer name: [PHONE] (cust ne naam ki jagah number diya)
+H21,phone_in_name_field,"full_name=Ramesh 9876543210 Kumar, address pending","full_name=Ramesh [PHONE] Kumar, address pending"
+H22,email_and_id,"mail kiya ramesh.k92@gmail.com pe, aadhaar 2345 6789 0123 dikhaya","mail kiya [EMAIL] pe, aadhaar [ID] dikhaya"
+H23,glued_text,cust no.9876543210pe call karo,cust no.[PHONE]pe call karo
+H24,true_negative,"estimate diya Rs 6500 for compressor, visit 12/03/2026 10:30","estimate diya Rs 6500 for compressor, visit 12/03/2026 10:30"
+H25,true_negative,"site pe voltage 180V mila, Rs 12000 stabilizer bola","site pe voltage 180V mila, Rs 12000 stabilizer bola"
