@@ -1,0 +1,82 @@
+GroupAggregate  (cost=1568320.54..1653906.82 rows=200 width=184) (actual time=26815.555..27443.648 rows=2 loops=1)
+  Group Key: ('master_id'::text)
+  Buffers: shared hit=11912 read=9040, temp read=73213 written=73526
+  CTE ev_c
+    ->  Hash Left Join  (cost=27793.66..97181.98 rows=1427845 width=51) (actual time=1100.592..7019.803 rows=1427845 loops=1)
+          Hash Cond: (cln_ticket_events.ticket_id = t.ticket_id)
+          Buffers: shared hit=11912 read=9040, temp read=11643 written=11643
+          ->  Seq Scan on cln_ticket_events  (cost=0.00..28182.45 rows=1427845 width=31) (actual time=1.888..4680.484 rows=1427845 loops=1)
+                Buffers: shared hit=4864 read=9040
+          ->  Hash  (cost=21992.66..21992.66 rows=300000 width=31) (actual time=1097.773..1097.777 rows=300000 loops=1)
+                Buckets: 65536  Batches: 8  Memory Usage: 2884kB
+                Buffers: shared hit=7048, temp read=2010 written=3699
+                ->  Hash Left Join  (cost=7996.15..21992.66 rows=300000 width=31) (actual time=705.477..997.332 rows=300000 loops=1)
+                      Hash Cond: (t.customer_id = c.customer_id)
+                      Buffers: shared hit=7048, temp read=2010 written=2010
+                      ->  Seq Scan on cln_service_tickets t  (cost=0.00..8384.00 rows=300000 width=21) (actual time=0.008..53.540 rows=300000 loops=1)
+                            Buffers: shared hit=5384
+                      ->  Hash  (cost=3896.51..3896.51 rows=223251 width=20) (actual time=704.741..704.742 rows=223251 loops=1)
+                            Buckets: 131072  Batches: 4  Memory Usage: 3940kB
+                            Buffers: shared hit=1664, temp written=853
+                            ->  Seq Scan on cln_customers c  (cost=0.00..3896.51 rows=223251 width=20) (actual time=0.017..595.908 rows=223251 loops=1)
+                                  Buffers: shared hit=1664
+  ->  Sort  (cost=1471138.56..1476843.71 rows=2282061 width=96) (actual time=26167.460..26536.093 rows=656481 loops=1)
+        Sort Key: ('master_id'::text) DESC, ep_master.cust
+        Sort Method: external merge  Disk: 42424kB
+        Buffers: shared hit=11912 read=9040, temp read=72409 written=72554
+        ->  Append  (cost=311734.00..1024542.82 rows=2282061 width=96) (actual time=11133.079..25303.482 rows=656481 loops=1)
+              Buffers: shared hit=11912 read=9040, temp read=61805 written=61921
+              ->  Subquery Scan on ep_master  (cost=311734.00..521406.44 rows=1410852 width=96) (actual time=11133.078..16443.093 rows=328061 loops=1)
+                    Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                    ->  GroupAggregate  (cost=311734.00..507297.92 rows=1410852 width=72) (actual time=11133.076..16396.977 rows=328061 loops=1)
+                          Group Key: num_m.master_id, num_m.episode_no
+                          Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                          ->  Incremental Sort  (cost=311734.00..471771.73 rows=1427845 width=80) (actual time=11133.067..15881.995 rows=1427845 loops=1)
+                                Sort Key: num_m.master_id, num_m.episode_no, num_m.ticket_id
+                                Presorted Key: num_m.master_id
+                                Full-sort Groups: 39106  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+                                Pre-sorted Groups: 249  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                                Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                ->  Subquery Scan on num_m  (cost=311733.92..408113.46 rows=1427845 width=80) (actual time=11132.317..15055.117 rows=1427845 loops=1)
+                                      Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                      ->  WindowAgg  (cost=311733.92..393835.01 rows=1427845 width=148) (actual time=11132.316..14852.390 rows=1427845 loops=1)
+                                            Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                            ->  Subquery Scan on flag_m  (cost=311733.92..365278.11 rows=1427845 width=108) (actual time=11131.637..13813.223 rows=1427845 loops=1)
+                                                  Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                                  ->  WindowAgg  (cost=311733.92..350999.66 rows=1427845 width=140) (actual time=11131.635..13624.110 rows=1427845 loops=1)
+                                                        Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                                        ->  Sort  (cost=311733.92..315303.53 rows=1427845 width=104) (actual time=11131.608..12496.093 rows=1427845 loops=1)
+                                                              Sort Key: ev_c.master_id, ev_c.ts, ev_c.event_id
+                                                              Sort Method: external merge  Disk: 78104kB
+                                                              Buffers: shared hit=11912 read=9040, temp read=31168 written=42337
+                                                              ->  CTE Scan on ev_c  (cost=0.00..28556.90 rows=1427845 width=104) (actual time=1100.595..7889.460 rows=1427845 loops=1)
+                                                                    Buffers: shared hit=11912 read=9040, temp read=11643 written=22754
+              ->  Subquery Scan on ep_cust  (cost=311734.12..491726.08 rows=871209 width=96) (actual time=3421.882..8792.408 rows=328420 loops=1)
+                    Buffers: temp read=30637 written=19584
+                    ->  GroupAggregate  (cost=311734.12..483013.99 rows=871209 width=72) (actual time=3421.880..8746.412 rows=328420 loops=1)
+                          Group Key: num_c.customer_id, num_c.episode_no
+                          Buffers: temp read=30637 written=19584
+                          ->  Incremental Sort  (cost=311734.12..452884.22 rows=1427845 width=80) (actual time=3421.870..8228.398 rows=1427845 loops=1)
+                                Sort Key: num_c.customer_id, num_c.episode_no, num_c.ticket_id
+                                Presorted Key: num_c.customer_id
+                                Full-sort Groups: 39214  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+                                Pre-sorted Groups: 242  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                                Buffers: temp read=30637 written=19584
+                                ->  Subquery Scan on num_c  (cost=311734.00..408113.46 rows=1427845 width=80) (actual time=3421.709..7402.445 rows=1427845 loops=1)
+                                      Buffers: temp read=30637 written=19584
+                                      ->  WindowAgg  (cost=311734.00..393835.01 rows=1427845 width=148) (actual time=3421.708..7187.649 rows=1427845 loops=1)
+                                            Buffers: temp read=30637 written=19584
+                                            ->  Subquery Scan on flag_c  (cost=311733.94..365278.11 rows=1427845 width=108) (actual time=3421.695..6144.992 rows=1427845 loops=1)
+                                                  Buffers: temp read=30637 written=19584
+                                                  ->  WindowAgg  (cost=311733.94..350999.66 rows=1427845 width=140) (actual time=3421.693..5957.911 rows=1427845 loops=1)
+                                                        Buffers: temp read=30637 written=19584
+                                                        ->  Sort  (cost=311733.92..315303.53 rows=1427845 width=104) (actual time=3421.678..4830.588 rows=1427845 loops=1)
+                                                              Sort Key: ev_c_1.customer_id, ev_c_1.ts, ev_c_1.event_id
+                                                              Sort Method: external merge  Disk: 78104kB
+                                                              Buffers: temp read=30637 written=19584
+                                                              ->  CTE Scan on ev_c ev_c_1  (cost=0.00..28556.90 rows=1427845 width=104) (actual time=0.714..346.094 rows=1427845 loops=1)
+                                                                    Buffers: temp read=11112 written=1
+Planning:
+  Buffers: shared hit=32
+Planning Time: 13.369 ms
+Execution Time: 27452.635 ms
