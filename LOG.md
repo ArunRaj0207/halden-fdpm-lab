@@ -523,3 +523,38 @@ Done. Next: Day 7, Week 1 Definition of Done.
 
 ### Day 8 status
 Done. Next: Day 9, SQL that answers money questions.
+
+## 2026-12-19 · Day 9: SQL that answers money questions
+
+### Predictions
+1. **Join bug:** total inflates ~4.76×: joining tickets to events copies each ticket's row once per event, so its repair cost is summed once per event. Refinement: leakage covers only serviced tickets, which have more events than average (cancelled tickets have 2), so the ratio there may be ~5-6×.
+2. **Leakage share:** ~35% of tickets opened after the warranty expired.
+
+### Results
+- **01 close hours:** median ~200 h (~8 days) per distributor (Nov 2026); P90 450-790 h. 14,768 tickets in scope (3,598 cancelled, 405 flagged excluded).
+- **02 first-time fix:** ~92.0% (headline, any reopen within 30 days of first resolve/close) vs 91.9% literal; difference 0.07 pts (176 reopens after resolved). 2,566 censored (closed in last 30 days).
+- **03 repeat failures:** 30.5% within 90 days. Suspicious: likely a generator artefact (25,000 tickets randomly over 12,000 registrations), not a Halden finding.
+- **04 leaderboard:** 242 technicians tied at 100% on 10-23 tickets. Small samples make the ranking meaningless; needs a minimum volume or confidence intervals.
+- **05 episodes:** 22,538 episodes over 6,363 customers (6,493 before merging); median episode 6.3 days.
+- **06 leakage (upper bound):** 2,552 of 14,520 serviced tickets out of warranty (17.6%) → max ₹66.5 lakh over the data period; even across distributors (6-8% each).
+
+### The bug (06_leakage_BUGGY)
+- Joining leaked tickets to events before summing: 2,552 → 16,283 rows; **₹4.24 crore vs ₹66.5 lakh (6.38×)**. Row-count assertion caught it.
+- Also **reordered the ranking** (DIST01 4th → 9th, DIST12 10th → 4th): the bug would blame the wrong distributors, not just overstate the total.
+
+### Prediction check
+- Join bug ~4.76× (refined 5-6×) vs **6.38×**: leaked tickets are serviced ones with long event histories.
+- Leakage share 35% vs **17.6%**.
+
+### Hour 2: metric contract
+- The dispute, measured on the same 13,934 tickets: technician sign-off median 86.6 h / P90 191.6 h vs final close median 202.9 h / P90 654.4 h. The gap is mostly reopens (per-ticket gap ~97 h never reopened vs ~875 h reopened). The two definitions rank distributors differently.
+- `decisions/day09-metric-contract.md`: report both under different names (Service: time to sign-off; Finance: time to final close); reopens separate; leakage as "maximum possible" until Finance shares charge data.
+- **Pushed back on "illegal transitions":** field staff often do the work and close everything at end of day, so new → closed may be a workaround, not misconduct. Renamed "status skipped": included in final close (time is real), excluded from sign-off (no sign-off time), counted as data quality. Week 5 hypothesis. (In this synthetic data they were planted, so only field interviews can confirm it.)
+
+### Challenge: are "illegal transitions" really misconduct?
+- My pushback: field staff often do the job and close everything at end of day, so new → closed may be a workaround. Reframed as "status skipped". Evaluated: right to avoid assuming misconduct (and "illegal" would alienate the distributor council), but it swapped one assumption for another. Three competing explanations: batch closing, closing to protect an SLA, duplicates closed without a reason.
+- Tested with read-only queries (834 skipped vs 13,934 normal): hour of day no difference (33.5% vs 34.0% overnight; chi-square not significant); 0 closing bursts; top-10% technician share 39.8% vs 38.8% expected by chance; reopen rate 0% vs 8.3% (a generator artefact).
+- **Lessons:** (1) the synthetic data was random, so no pattern, which validates the test for real data; (2) a concentration figure needs a random baseline, or chance looks like a few bad actors; (3) status-skipped tickets can never fail first-time fix → now excluded from KPI 2.
+
+### Day 9 status
+Done. Next: Day 10, a permission model you can test (Supabase).
