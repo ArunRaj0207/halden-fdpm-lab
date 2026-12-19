@@ -2,6 +2,7 @@
 
     python week02-data/run.py            # build: sql/stg -> sql/cln -> sql/er
     python week02-data/run.py --report   # reconciliation report only (no rebuild)
+    python week02-data/run.py --marts    # run marts/NN_name.sql, print results, save mart_* tables
 
 Every SQL file is one CREATE OR REPLACE TABLE ... AS, run in filename order inside
 each layer. Paths in the SQL are relative to the repo root, so we chdir there.
@@ -204,15 +205,155 @@ def report(con):
     print("\n" + line)
 
 
+# ---------------------------------------------------------------------------
+# Marts (Day 9)
+#
+# A mart file is one CTE chain, then a line "-- @final", then the final SELECT.
+# Directives (comment lines) in the file:
+#   -- @assert <name>: before=<cte> after=<cte> expect=same|le|<N>
+#   -- @note <label> | <one-line SELECT over the CTE chain>
+#   -- @title <heading printed above the result>
+#   -- @print_rows <N>
+# run.py counts CTEs by re-running the chain with "SELECT count(*) FROM <cte>".
+# ---------------------------------------------------------------------------
+MARTS = HERE / "marts"
+
+
+class RowcountError(AssertionError):
+    pass
+
+
+def assert_rowcount(name, before, after, expect):
+    """Fail loudly when a join changes the row count unexpectedly.
+    expect: 'same' (after == before), 'le' (filtering join: after <= before), or an int."""
+    if expect == "same":
+        ok, rule = after == before, "after == before"
+    elif expect == "le":
+        ok, rule = after <= before, "after <= before"
+    else:
+        ok, rule = after == int(expect), f"after == {int(expect):,}"
+    if not ok:
+        raise RowcountError(
+            f"ROWCOUNT ASSERTION FAILED [{name}]: before={before:,} after={after:,} "
+            f"(x{after / before:.2f}), expected {rule}")
+    return f"assert {name:<22} before={before:>9,} after={after:>9,}  {rule:<16} OK"
+
+
+def parse_mart(path):
+    text = path.read_text()
+    if "\n-- @final" not in text:
+        sys.exit(f"{path.name}: missing '-- @final' line")
+    chain, final = text.split("\n-- @final", 1)
+    final = final.split("\n", 1)[1].strip().rstrip(";")
+    d = {"asserts": [], "notes": [], "title": None, "print_rows": 15}
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("-- @assert "):
+            name, rest = line[len("-- @assert "):].split(":", 1)
+            kv = dict(x.split("=", 1) for x in rest.split())
+            d["asserts"].append((name.strip(), kv["before"], kv["after"], kv["expect"]))
+        elif line.startswith("-- @note "):
+            label, sql = line[len("-- @note "):].split("|", 1)
+            d["notes"].append((label.strip(), sql.strip()))
+        elif line.startswith("-- @title "):
+            d["title"] = line[len("-- @title "):].strip()
+        elif line.startswith("-- @print_rows "):
+            d["print_rows"] = int(line.split()[-1])
+    # keep only the SQL part of the chain (drop leading comment lines)
+    body = "\n".join(l for l in chain.splitlines() if not l.strip().startswith("--")).strip()
+    return body, final, d
+
+
+def fmt(v):
+    if v is None:
+        return "-"
+    if isinstance(v, float):
+        return f"{v:,.2f}"
+    if isinstance(v, int):
+        return f"{v:,}"
+    return str(v)
+
+
+def print_table(cols, rows, limit):
+    shown = [[fmt(v) for v in r] for r in rows[:limit]]
+    w = [max(len(c), *(len(r[i]) for r in shown)) if shown else len(c) for i, c in enumerate(cols)]
+    print("   " + "  ".join(c.rjust(w[i]) for i, c in enumerate(cols)))
+    print("   " + "  ".join("-" * w[i] for i in range(len(cols))))
+    for r in shown:
+        print("   " + "  ".join(v.rjust(w[i]) for i, v in enumerate(r)))
+    more = f" (showing {len(shown)})" if len(rows) > len(shown) else ""
+    print(f"   [{len(rows):,} rows{more}]")
+
+
+def run_marts(con):
+    line = "=" * 78
+    files = sorted(MARTS.glob("*.sql"))
+    notes_by_file, failed = {}, []
+    for f in files:
+        buggy = "_BUGGY" in f.stem
+        mart = "mart_" + f.stem.split("_", 1)[1].lower()
+        body, final, d = parse_mart(f)
+        print(f"\n{line}\n{f.name}  ->  {mart}\n{line}")
+        caught = None
+        for name, before, after, expect in d["asserts"]:
+            nb = one(con, f"{body}\nSELECT count(*) FROM {before}")
+            na = one(con, f"{body}\nSELECT count(*) FROM {after}")
+            try:
+                print("   " + assert_rowcount(name, nb, na, expect))
+            except RowcountError as e:
+                bar = "!" * 78
+                print(f"   {bar}\n   {e}\n   {bar}")
+                if not buggy:
+                    failed.append(f.name)
+                    break
+                caught = str(e)
+        if f.name in failed:
+            print("   STOPPED: result not computed.")
+            continue
+        if caught:
+            print("   CAUGHT (expected in a _BUGGY file): computing the wrong result anyway for comparison.")
+        if d["title"]:
+            print(f"\n   {d['title']}")
+        cur = con.execute(f"{body}\n{final}")
+        cols = [c[0] for c in cur.description]
+        rows = cur.fetchall()
+        print()
+        print_table(cols, rows, d["print_rows"])
+        con.execute(f"CREATE OR REPLACE TABLE {mart} AS {body}\n{final}")
+        notes = {}
+        for label, sql in d["notes"]:
+            notes[label] = one(con, f"{body}\n{sql}")
+            print(f"   {label}: {fmt(notes[label])}")
+        notes_by_file[f.stem] = notes
+
+    # BUGGY vs correct comparisons on shared note labels
+    for stem, notes in notes_by_file.items():
+        if "_BUGGY" not in stem:
+            continue
+        ref = notes_by_file.get(stem.replace("_BUGGY", ""))
+        if not ref:
+            continue
+        print(f"\n{line}\nBUGGY vs CORRECT: {stem}\n{line}")
+        for label, bad in notes.items():
+            if label in ref and isinstance(bad, (int, float)) and ref[label]:
+                good = ref[label]
+                print(f"   {label}:  correct {fmt(good)}   buggy {fmt(bad)}   ratio x{bad / good:.2f}")
+    if failed:
+        sys.exit(f"\nFAILED marts: {', '.join(failed)}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", action="store_true", help="print the reconciliation report (no rebuild)")
+    ap.add_argument("--marts", action="store_true", help="run marts/*.sql, print results, save mart_* tables")
     args = ap.parse_args()
     import os
     os.chdir(REPO)
     con = duckdb.connect(str(DB))
     if args.report:
         report(con)
+    elif args.marts:
+        run_marts(con)
     else:
         print(f"building {DB.relative_to(REPO)}")
         build(con)
