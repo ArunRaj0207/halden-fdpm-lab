@@ -593,3 +593,72 @@ Done. Next: Day 10, a permission model you can test (Supabase).
 
 ### Day 10 status
 Done. Next: Day 11, multi-tenant isolation with Row-Level Security.
+
+## 2026-12-19 · Day 11: multi-tenant isolation with RLS
+
+### Predictions (1.5 of 5)
+1. **Owner bypass:** I said the owner has full access but results should be filtered once the tenant is set. ✗ The owner (and superusers, BYPASSRLS roles) skips RLS entirely: all 25,000 rows. Fix: FORCE ROW LEVEL SECURITY + connect as a non-owner app_user.
+2. **Changing tenant:** WITH CHECK ✓. Note: with only USING, Postgres reuses USING as the check, so the move is still blocked. The real mistake is WITH CHECK (true) or a looser separate policy: the ticket moves to another tenant and vanishes from yours.
+3. **View bypass:** I said the reader is named on every call, so RLS filters. ✗ Views run with the owner's rights by default, so the owner bypass applies and every row shows. Fix: WITH (security_invoker = true).
+4. **Seeing without seeing:** I said permissions block the write. ✗ The block itself leaks: a global unique constraint error confirms another tenant's phone number exists; sequential IDs reveal total volume.
+5. **Pool bleed:** B sees A's data ✓. Why tests miss it ✗: a fresh connection has no leftover setting, so the bug fails "safely" (0 rows); only a reused connection carries the old tenant. Fix: SET LOCAL / set_config(..., true) inside a transaction.
+- **Theme:** I assumed the database protects by default. Every attack works because it doesn't.
+
+
+### Build
+- Claude Code built `week02-data/rls/` (`run_attacks.py --attack N`, `--reset`, `tests/test_isolation.py`, 17 tests passing on its local Postgres 16). A dedicated NOLOGIN, NOBYPASSRLS `halden_owner` owns the tables so the FORCE effect is visible. I run each attack on Supabase (Postgres 17.12, port 5432) and explain it before getting comments.
+
+### Attack 1: owner bypass (tenant = DIST03; DIST03 really has 1,849 tickets)
+| Step | Who | FORCE | Tickets seen |
+|---|---|---|---|
+| BEFORE | halden_owner (table owner) | no | 25,000 (all 14 distributors) |
+| AFTER 1 | halden_owner | yes | 1,849 (DIST03 only) |
+| AFTER 2 | app_user | yes | 1,849 (DIST03 only) |
+| ALSO | postgres (my Supabase login; superuser=False, bypassrls=True) | yes | 25,000 (all 14) |
+- **My explanation:** filtered in AFTER 1 and AFTER 2 (I first said the ALSO row too: ✗, it saw everything). FORCE made the owner follow the policy. `postgres` has BYPASSRLS, which skips every policy, even FORCE.
+- **Lesson:** RLS is only as strong as the role the app connects as. If Halden's app connected as `postgres`, one query that forgot its filter would export every distributor's data. The app must connect as a non-owner role without BYPASSRLS (app_user). Same trap in Supabase: server code using the `postgres` login or the service_role key bypasses RLS.
+
+### Attack 2: changing tenant (app_user, tenant DIST03, UPDATE TKT000014 to DIST05)
+| Policy | Result | Ticket ends up | DIST03 still sees it? |
+|---|---|---|---|
+| (a) USING only | blocked, 42501 "new row violates row-level security policy" | DIST03 | yes |
+| (b) USING + WITH CHECK (true) | **blocked** (unexpected) | DIST03 | yes |
+| (c) USING + correct WITH CHECK | blocked | DIST03 | yes |
+- **My hypothesis for (b):** the USING check rejected it because the destination is another distributor. ✓ (it was an UPDATE, not a create).
+- **Why:** an UPDATE with a WHERE clause reads the row, so Postgres applies the policy's USING to both the old row and the new row. The new row (DIST05) isn't visible to DIST03, so the update fails even with WITH CHECK (true). Our earlier claim that WITH CHECK (true) lets an UPDATE move the ticket was wrong.
+- **Where the hole really is:** INSERT. A new row has nothing to read, so only WITH CHECK runs; with WITH CHECK (true), DIST03 can plant rows in DIST05's data and never see them. Rule: WITH CHECK guards inserts; never omit it or set it to true.
+
+- **Variant (d), confirmed on Supabase:** under WITH CHECK (true), app_user as DIST03 INSERTed TKT_PROBE_D with distributor DIST05: **1 row inserted**. Stored as DIST05; DIST03 sees 0 rows, DIST05 sees it. Two extra details: it worked because the INSERT had no RETURNING (asking to read the row back would apply USING and fail), and the planted ticket points at CUST00014, a DIST03 customer that DIST05 cannot see, so DIST05 now holds a ticket for a customer it doesn't have.
+
+### Attack 3: view bypass (FORCE on; app_user, tenant DIST03, counts through v_tickets)
+| Creator | Owns tables? | BYPASSRLS? | Default view | security_invoker = true |
+|---|---|---|---|---|
+| (i) postgres (my login) | no | yes | **25,000 (leak)** | 1,849 |
+| (ii) halden_owner | yes | no | 1,849 | 1,849 |
+- **My explanation:** (i) "the creator is the table owner", (ii) "it had bypassrls". ✗ Swapped: (i) leaked because postgres has BYPASSRLS; (ii) was filtered because halden_owner has no bypass and FORCE made the owner obey the policy.
+- **Lesson:** a default view runs with its creator's rights, so whether it leaks depends on who created it. security_invoker = true runs it with the reader's rights and filtered in every case. Rule: always create views WITH (security_invoker = true).
+- **Supabase:** views written in the SQL editor are created by postgres (BYPASSRLS), so a default view there ignores RLS (Supabase's linter flags "security definer views"). Day 12's finance view must use security_invoker from the start.
+
+### Attack 4: inference (FORCE on; app_user, tenant DIST03)
+| Probe | Result |
+|---|---|
+| DIST05's phone, global UNIQUE (phone) | **error 23505 duplicate key** |
+| Unused phone (control) | inserted |
+| DIST05's customer_id (global primary key) | **error 23505 duplicate key** |
+| DIST05's phone, UNIQUE (distributor_id, phone) | inserted (no signal) |
+| DIST03's own ticket IDs | 1,849 tickets, max ID 24,972, avg gap 13.5 → ~25k platform tickets, DIST03 = 7.4% |
+- **My explanation, phone:** "the number already existed as a unique key, so the insert was rejected". ½: right mechanism, missed the leak. DIST03 learns the number belongs to another distributor's customer; trying a list of numbers yields a poaching list. The rejection is the leak, with no row shown. Fix: uniqueness per tenant.
+- **My explanation, IDs:** "Halden has around 25-30k tickets". ✓ Plus DIST03's share (7.4%), and checked over time, Halden's growth rate.
+- **Accepted leak:** sequential ticket/customer IDs reveal platform volume. Recorded for ADR-006, not fixed today.
+
+### Attack 5: connection-pool bleed (psycopg_pool, max_size=1, one backend PID 163219 throughout)
+| Step | Role at start | Tenant at start | Result |
+|---|---|---|---|
+| Bug: A (DIST05), plain SET + SET ROLE | postgres | null | 1,761 DIST05 tickets |
+| Bug: B (DIST03) skips its SET | **app_user (left by A)** | **DIST05 (left by A)** | **1,761 DIST05 tickets: leak** |
+| Fix: A in a transaction, set_config(..., true) + SET LOCAL ROLE | → back to postgres after commit | → '' after commit | 1,761 DIST05 |
+| Fix: B done properly | postgres | '' | 1,849 DIST03 |
+| Fix: B' forgets set_config (still sets role) | postgres | '' | **0 rows (fails closed)** |
+- **My explanations:** (1) "no cache-clear mechanism" ✓ cause; result: DIST03 counted DIST05's 1,761 tickets. (2) "complete permissions" ✗: B inherited the role app_user (restricted here; an admin role would leak further). (3) "exactly its permissions limit" ✗ too vague: 0 rows, because the transaction-local tenant is wiped at commit and an empty tenant matches nothing. A fresh connection behaves like B', which is why single-connection tests miss the bleed.
+- **Gap found in the fix:** after commit the connection returns to `postgres` (BYPASSRLS). A request that forgets SET LOCAL ROLE would bypass RLS entirely (all 25,000). Real fix: the app logs in as a non-owner role without BYPASSRLS, so a forgotten step can only ever yield 0 rows. Same lesson as attack 1.
+- **Open finding, deferred to Day 14:** add a test that forgets SET LOCAL ROLE (expect 0 rows; fails today) and an app login role without BYPASSRLS to make it pass.
