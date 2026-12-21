@@ -782,3 +782,32 @@ Done. Next: Day 13, performance at realistic scale.
 
 ### Day 13 status
 Done (ADR-007 pending my review). Next: Day 14, Definition of Done (isolation audit).
+
+## 2026-12-20 · Day 14: Definition of Done (isolation audit)
+
+### Build
+- Claude Code built `week02-data/dod/run_dod.py`: runs every DoD item in a safe order (Day 10 `migrate --reset` → Day 10 tests → Day 11 + 14 tests → Day 12 measurement and tests → DuckDB checks → ADRs), prints PASS / FAIL per item and writes `week02-data/dod/DOD_REPORT.md`. I ran it on Supabase (Postgres 17.12).
+- **Day 11 open finding closed:** new login role `halden_app` (LOGIN, NOBYPASSRLS, inherits app_user's grants), `week02-data/rls/applogin.py`. The password lives only in my `.env` (`APP_DB_PASSWORD`); the role is created with a SCRAM verifier computed on my Mac, so the plain password never reaches a SQL statement or Supabase's logs. The app connection reuses `SUPABASE_DB_URL` with the user swapped to `halden_app.<project-ref>`.
+- `week02-data/rls/tests/test_app_login.py`: 5 tests + 1 kept failing on purpose (xfail, strict) as evidence that the `postgres` login bypasses RLS when a request forgets `SET LOCAL ROLE`.
+- **Bug found:** the second run failed with "only roles with the SUPERUSER attribute may change the SUPERUSER attribute": `ALTER ROLE ... NOSUPERUSER` needs superuser even when nothing changes. Fixed: on an existing role, only the password changes; a test checks the attributes.
+
+### Results (Supabase, 2026-12-20)
+| # | Item | Result |
+|---|---|---|
+| 1 | Permission truth table (25) incl. stale grant and reassignment | **PASS**: 25/25; `test_transfer_south_to_west_revokes_south` and `test_reassign_revokes_old_technician` pass; 29/29 Day 10 tests |
+| 2 | Isolation suite ≥ 30 incl. pool bleed and owner bypass | **PASS**: **54** passed (22 Day 11 + 14, 32 Day 12), 0 failed, 0 skipped, 1 xfailed as evidence |
+| 3 | PII-redaction recall vs DATA_CARD | **PASS**: 19,540 notes / 1,563 planted phones; data recall 1.0000, precision 1.0000; hard set 0.3529 / 0.4615 |
+| 4 | Six Day 9 queries with row-count assertions | **PASS**: 15/15 assertions |
+| 5 | Warranty leakage per distributor in ₹ | **PASS**: ₹410,500 (Konda) to ₹530,200 (Chahal); total ₹6,650,000 (upper bound) |
+| 6 | Duplicate rate vs DATA_CARD | **PASS, open findings**: 429 of 500 planted found (4.29% of rows vs 5.00%); auto_merge precision 349/349, recall 349/500; review queue 80 |
+| 7 | ADR-004 to ADR-007 committed | Committed (checked by hand). The runner reported FAIL because `git` failed when called from Python on my Mac; it now reports "NOT CHECKED (git unavailable)" instead |
+| 8 | 3-minute recording for Halden's InfoSec head | **TODO (me)**: talk track in `week02-data/dod/RECORDING_SCRIPT.md` |
+
+### Open findings carried forward
+- **ADR-004 not implemented:** 9 of 20 hard negatives (different people, same phone) still auto-merge, and 71 planted duplicates are not found. The stricter rule (phone + name ≥ 0.92 + a second matching field) was decided but never built. Re-measure before a pilot.
+- **ADR-004 and ADR-007 still not Accepted:** my review is pending.
+- **Audit gaps (Day 12), stated in the talk track:** reads are not logged; an administrator can switch the trigger off.
+- **`git` on my Mac:** fails when called from the runner; check with `git ls-files decisions` in the terminal.
+
+### Day 14 status
+Done, except the recording and my ADR-004 / ADR-007 reviews. Next: Day 15.
