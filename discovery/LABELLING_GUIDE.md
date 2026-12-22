@@ -25,8 +25,8 @@
 
 | # | The notes say | Label | Status |
 |---|---|---|---|
-| P1 | A replacement part was itself faulty ("DOA aaya"). Parts carry their own warranty | `partial`: part covered, visit not | Arun's rule, wording to confirm |
-| P2 | An AMC is active | `partial`: visit covered, part not | Arun's rule, wording to confirm |
+| P1 | A replacement part was itself faulty ("DOA aaya"). Parts carry their own warranty | `partial`: part covered, visit not | True |
+| P2 | An AMC is active | `partial`: visit covered, part not | True |
 | P3 | A part was "changed under warranty", but the dates say out | `needs_human_review`: the part may have its own warranty, but the row can't prove it | True |
 
 P2 can't apply this round: no field or note shows an active AMC, only expired ones. Part warranties aren't in the data either, so P1 relies on the note until Annex B exists (Day 15).
