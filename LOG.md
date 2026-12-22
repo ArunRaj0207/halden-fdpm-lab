@@ -811,3 +811,38 @@ Done (ADR-007 pending my review). Next: Day 14, Definition of Done (isolation au
 
 ### Day 14 status
 Done, except the recording and my ADR-004 / ADR-007 reviews. Next: Day 15.
+
+## 2026-12-21 · Day 14.5: ML and LLM fluency (precision and recall as a money decision)
+
+### Predictions
+1. **Technician notes as an input:** I said notes are written throughout the ticket (first call, visit, sign-off). ½: right fact, missed the implication. Final notes describe the outcome ("compressor replaced, cooling OK"), so a model trained on them partly sees the answer: good test score, useless on day one. Rule: only use what existed at prediction time (notes as of opening).
+2. **The honest score:** not answered. Reopens are random in the synthetic data, so expect about chance. Always predicting "no reopen" is 92% accurate and useless; judge with precision and recall.
+3. **Error costs and threshold:** I noted a repeat doesn't always need a visit (the technician calls first; parts aren't re-ordered), so cost = call + share needing a visit × visit cost. Assumptions used: missed repeat ≈ ₹400, false alarm ≈ ₹25 (5 agent-minutes at ₹5). I said flag **sparingly**. ✗ One miss = 16 false alarms, so flag generously: flag when P(reopen) > 25 / (25 + 400) ≈ 6%. Costs, not accuracy, set the threshold.
+4. **The leak (event count):** score not answered (expect near-perfect). Catching it ✓: "too good is suspicious; service data is messy". Method: ask of every input "would I know this at prediction time?", and check the inputs the model relies on most.
+5. **Tokens:** I guessed code-switched notes use about double. To be measured. (Romanised Hindi words get split into pieces; Devanagari script would cost far more.)
+
+### Results (fluency/RESULTS.md)
+- **Label:** KPI 2 as amended = 12,283 tickets with a sign-off before 1 Nov, status-skipped excluded: first-time fix **91.44%**, base rate of repeats 8.56% (Day 9 SQL: 13,117 / 91.99%). Found that "closed tickets only" would drop 242 signed-off tickets, including reopened-and-still-open ones, flattering the rate. KPI 2 wording changed to "tickets with a sign-off, whatever their current status".
+- **Honest model (time split, test base rate 7.94%):** ROC AUC 0.478, PR AUC 0.075, so chance, as expected on randomly generated reopens. Accuracy 92.06% while flagging zero tickets: identical to "always say no".
+- **Cost (₹400 miss / ₹25 false alarm):** flag nobody ₹31.75 per ticket; **flag everyone ₹23.02 (cheapest)**; the accuracy-maximising threshold flags nobody (₹31.75, the most expensive). With no signal, base rate 7.9% > break-even 5.9%, so checking every ticket beats checking none. A model only adds value if it separates tickets better than that.
+- **Leak (n_events):** ROC AUC 0.478 → **0.981**, PR AUC 0.812, cheapest cost ₹2.26. Caught by coefficients: n_events +1.836 vs the next feature 0.097; one input doing all the work. Mean events 5.7 (not reopened) vs 13.1 (reopened).
+- **Variant B (final notes, post-open):** no gain on this data (AUC 0.478); its top words are template phrases ("157v mila", "smps suspected").
+- **Tokens:** not run; tiktoken's download is blocked on the company network. Rerun off the network.
+
+### Lessons
+- Accuracy picked the most expensive policy. Costs, not accuracy, choose the threshold; my "flag sparingly" was wrong twice over.
+- When the model has no signal, the cost ratio alone decides: here, "a ₹25 check on every signed-off ticket" beats doing nothing, with no ML at all. Ask whether a process beats a model before building one.
+- A leak shows up as a score that is too good and one feature with a coefficient far above the rest.
+
+### Hour 2: two one-pagers
+- `fluency/SHOULD_THIS_BE_ML.md`: warranty window → code; #1 triage → LLM + code, human approves ✓; #2 auto-approve → not yet ✓; #16 SLA alerts → rules ✓; #5 parts demand → I chose classic ML; refined to "forecasting only if it beats an 8-week average" (today's result: a process beat the model), and our data has no parts-consumption table.
+- `fluency/LLMS_FOR_CIO.md`: five sentences (next-word prediction → citations + approval; no memory → retrieval; cost per token → budget; follows text it reads → hard rules in code; varies → eval set gates releases). To edit and record in 60 s.
+
+### Week 3 gate (LLM budget)
+- Groq re-checked off the company network: **PASS**. Decision in `decisions/gate-week3-llm-budget.md`: Groq primary; OpenRouter and Gemini fallbacks; every call counted by `llm_budget.py`. LLM runs happen off the company network (Groq is blocked there).
+- Token counts: first run failed with `ModuleNotFoundError: matplotlib` because `uv add scikit-learn matplotlib` had not been run on my Mac.
+- **Token counts (after `uv add`):** 100 code-switched vs 100 English notes of ~55 characters. cl100k_base: 14.1 vs 10.5 tokens per note, **1.35×**; o200k_base: 13.2 vs 10.3, **1.28×**. My guess "about double" ✗ overestimated. Short, common Hindi words (ho, se, pe, ko, hai) are often single tokens; longer romanised words split. Newer tokenizer is cheaper. Caveats: tiktoken is OpenAI's tokenizer, and Groq's Llama models use their own, so Day 24 measures from each API's usage field; the English sample has only 23 distinct texts. Cost input for Day 24: Hinglish notes ≈ +30% tokens.
+- **CIO recording:** 51 seconds, from `fluency/LLMS_FOR_CIO.md`; trimmed a few words while speaking to stay under 60 s.
+
+### Day 14.5 status
+Done. Next: Day 14.6, the AI PRD and discovery for AI.
