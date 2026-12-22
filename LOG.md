@@ -846,3 +846,11 @@ Done, except the recording and my ADR-004 / ADR-007 reviews. Next: Day 15.
 
 ### Day 14.5 status
 Done. Next: Day 14.6, the AI PRD and discovery for AI.
+
+## 2026-12-22 · Day 14.6: the AI PRD and discovery for AI
+
+### Predictions
+1. **Trustworthy past coverage labels:** I said most tickets have one. ✗ None: the data has no coverage-decision column. Every label must be made by hand (why Day 22's golden set is 60 tickets). The data you assume exists often doesn't.
+2. **Self-agreement on 30 tickets, a day apart:** I predict 85-95%. To measure.
+3. **A model at 90% vs my 80% self-agreement:** "something is wrong with the test" ✓ (a leak or a too-easy test).
+4. **Basis for "covered":** I said a flat 12-month baseline. ✗ Each product has its own warranty_months (12-36 in the product table), so a flat 12 mislabels long-warranty products. And date alone isn't coverage: cause matters (installation by a local mechanic, voltage damage). Split: in-warranty = code (from warranty_months); does the cause count = my judgement, from a written labelling guide.
