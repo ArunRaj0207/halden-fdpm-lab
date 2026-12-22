@@ -42,12 +42,12 @@ Every number the pilot reports uses exactly these definitions. Source: `week02-d
 
 | Field | Definition |
 | --- | --- |
-| **Meaning** | Share of serviced tickets fixed on the first attempt, from the customer's side |
+| **Meaning** | Share of tickets with a sign-off (a first `resolved` or `closed` event) fixed on the first attempt, from the customer's side, **whatever their current status**. Not limited to tickets closed today: that would drop tickets that were reopened and are still open, the clearest failures (found on Day 14.5) |
 | **Measure** | Not followed by a `reopened` event within 30 days of the ticket's first `resolved` or `closed` event |
 | **Grain** | Per distributor per month; per technician only with at least 30 tickets |
 | **Excluded** | Common exclusions; tickets whose 30-day window has not passed; **status-skipped tickets** (they have no recorded fix and were never reopened, so they could only ever count as successes and would flatter the rate) |
 | **Source** | `cln_service_tickets`, `cln_ticket_events`; query `02_first_time_fix.sql` |
-| **Baseline** | 92.0% (13,117 tickets); the literal "reopen after first close" version is 91.9% |
+| **Baseline** | Day 9 SQL: 92.0% (13,117 tickets), before the status-skipped exclusion. Contract definition (status-skipped excluded): about 91.4% on 12,283 tickets; exact figure in `fluency/RESULTS.md`. The literal "reopen after first close" version is 91.9% |
 
 ## KPI 3: Maximum possible warranty leakage (owner: Finance Controller)
 
