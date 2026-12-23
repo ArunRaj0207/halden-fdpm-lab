@@ -49,7 +49,7 @@ P2 can't apply this round: no field or note shows an active AMC, only expired on
 | C3 | Installed by a non-Halden mechanic ("local mistri") | `not_covered` | True |
 | C4 | Physical damage: rats, or the customer opened the unit | `not_covered` | True |
 | C5 | Voltage damage, or low voltage found on site | `needs_human_review` | True |
-| C6 | The note says out of warranty, but the dates say in | `needs_human_review` | True |
+| C6 | The note says out of warranty, but the dates say in | Ignore the note: the computed dates win. Keep going down the list | True |
 | C7 | "AMC expire ho gaya" (the paid service contract ended) | Ignore it: the AMC is separate from the warranty | True |
 | C8 | None of the above | `covered` | True |
 
