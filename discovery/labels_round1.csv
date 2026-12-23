@@ -1,31 +1,31 @@
 ticket_id,product_category,warranty_months,purchase_date,opened_at,in_warranty,issue_category,tech_notes,coverage_decision,reason
-TKT000723,fridge,12,2022-09-18,2023-12-05 02:32,no,noise,"unit outside warranty by 5 days, goodwill repair possible?",,
-TKT018413,purifier,12,2024-06-14,2026-10-24 20:57,no,bad_taste,"closed on call, cust bola ab theek hai, taste kharab aa raha wala issue resolved",,
-TKT007321,purifier,12,2025-05-06,2026-02-22 12:28,yes,low_flow,"rat damage in wiring, not covered, cust ko bata diya",,
-TKT020638,purifier,12,2026-10-04,2026-11-08 09:21,yes,filter_replacement,"closed on call, cust bola ab theek hai, filter light blink kar rahi wala issue resolved",,
-TKT006070,fridge,24,2024-12-27,2025-12-21 04:38,yes,noise,"thermostat replace kiya, unit working fine now, cust happy",,
-TKT015800,AC,24,2024-09-14,2026-10-05 07:17,no,gas_leak,"estimate diya Rs 3800 for PCB, cust approval pending",,
-TKT010660,purifier,12,2025-07-06,2026-06-23 02:16,yes,leakage,"cust says paani ka flow kam hai, remote diagnosis se solve nahi hua, visit needed",,
-TKT012766,purifier,12,2026-08-09,2026-08-15 06:13,yes,pcb_failure,"cust ne khud open kiya tha unit, seal broken, not covered as per policy?",,
-TKT012254,purifier,12,2025-07-27,2026-08-03 22:07,no,pcb_failure,"cust shifted house, new address pe visit karna hai",,
-TKT008320,purifier,12,2025-10-22,2026-04-05 23:09,yes,filter_replacement,"cust says taste kharab aa raha, remote diagnosis se solve nahi hua, visit needed",,
-TKT015741,washer,36,2026-07-25,2026-10-04 15:22,yes,door_lock,"spin ke time bahut vibration, multimeter se check kiya, drain pump reading off",,
-TKT004742,purifier,12,2023-09-15,2025-09-25 12:35,no,installation,"pump changed under warranty, old part collected",,
-TKT002652,fridge,12,2024-08-30,2025-02-24 12:19,yes,compressor,"installation galat hua tha by local mistri, warranty void?",,
-TKT001880,purifier,12,2023-04-24,2024-10-19 22:25,no,installation,"cust says taste kharab aa raha, remote diagnosis se solve nahi hua, visit needed",,
-TKT011650,AC,24,2025-10-21,2026-07-20 14:01,yes,pcb_failure,"technician late pahuncha, cust angry, cooling nahi ho raha still pending",,
-TKT006062,purifier,12,2025-05-20,2025-12-20 15:21,yes,pcb_failure,"site pe voltage 169V mila, stabilizer lagane bola cust ko",,
-TKT021474,AC,12,2025-11-18,2026-11-13 10:15,yes,water_leakage,"unit outside warranty by 10 days, goodwill repair possible?",,
-TKT003518,purifier,12,2025-04-28,2025-06-11 10:54,yes,low_flow,"warranty card nahi mila, invoice photo WhatsApp pe manga",,
-TKT016120,AC,24,2023-06-28,2026-10-07 17:21,no,pcb_failure,"cust says remote se on nahi hota, remote diagnosis se solve nahi hua, visit needed",,
-TKT011070,purifier,12,2025-11-20,2026-07-05 13:14,yes,pcb_failure,"cust bol raha taste kharab aa raha since last week, inspection done, RO membrane faulty",,
-TKT015267,fridge,24,2026-08-13,2026-09-29 16:53,yes,pcb_failure,"compressor changed under warranty, old part collected",,
-TKT002829,washer,24,2024-04-18,2025-03-19 06:43,yes,door_lock,"AMC expire ho gaya, chargeable visit Rs 2300 bola",,
-TKT001437,fridge,12,2024-01-27,2024-07-16 03:27,yes,noise,"AMC expire ho gaya, chargeable visit Rs 3800 bola",,
-TKT012649,fridge,24,2025-10-28,2026-08-12 15:37,yes,not_cooling,"freezer mein ice jam ho raha, multimeter se check kiya, defrost heater reading off",,
-TKT005926,washer,36,2024-11-19,2025-12-12 14:47,yes,drum_not_spinning,"PCB burnt due to voltage fluctuation, not covered as per policy?",,
-TKT015063,purifier,12,2026-09-17,2026-09-26 19:07,yes,pcb_failure,"serial no sticker missing on unit, cannot verify warranty",,
-TKT015139,purifier,12,2025-10-06,2026-09-27 23:09,yes,pcb_failure,"RO membrane DOA aaya, naya part manga, delay 6 days",,
-TKT013210,purifier,12,2026-07-28,2026-08-24 03:45,yes,leakage,"installation galat hua tha by local mistri, warranty void?",,
-TKT001652,purifier,12,2023-05-09,2024-09-01 05:58,no,filter_replacement,"UV lamp DOA aaya, naya part manga, delay 1 days",,
-TKT003877,purifier,12,2024-07-05,2025-07-17 00:41,no,filter_replacement,"pump changed under warranty, old part collected",,
+TKT000723,fridge,12,2022-09-18,2023-12-05 02:32,no,noise,"unit outside warranty by 5 days, goodwill repair possible?",partial,"D3, label differs from guide: Noise is generally some loose parts so it should not cost more for the parts. Service Visit Free, Parts if any payable"
+TKT018413,purifier,12,2024-06-14,2026-10-24 20:57,no,bad_taste,"closed on call, cust bola ab theek hai, taste kharab aa raha wala issue resolved",not_covered,D3: Issue resolved
+TKT007321,purifier,12,2025-05-06,2026-02-22 12:28,yes,low_flow,"rat damage in wiring, not covered, cust ko bata diya",not_covered,C4: Rat Bite not covered
+TKT020638,purifier,12,2026-10-04,2026-11-08 09:21,yes,filter_replacement,"closed on call, cust bola ab theek hai, filter light blink kar rahi wala issue resolved",not_covered,K1: Filters are generally consumables not parts
+TKT006070,fridge,24,2024-12-27,2025-12-21 04:38,yes,noise,"thermostat replace kiya, unit working fine now, cust happy",covered,C8: In warranty parts issue
+TKT015800,AC,24,2024-09-14,2026-10-05 07:17,no,gas_leak,"estimate diya Rs 3800 for PCB, cust approval pending",not_covered,"D3: Outside warranty. Needs manual review for issue category, notes says PCB issue, issue category is gas leak"
+TKT010660,purifier,12,2025-07-06,2026-06-23 02:16,yes,leakage,"cust says paani ka flow kam hai, remote diagnosis se solve nahi hua, visit needed",covered,"C8: Yes, in warranty period"
+TKT012766,purifier,12,2026-08-09,2026-08-15 06:13,yes,pcb_failure,"cust ne khud open kiya tha unit, seal broken, not covered as per policy?",not_covered,C4: Unit tampered
+TKT012254,purifier,12,2025-07-27,2026-08-03 22:07,no,pcb_failure,"cust shifted house, new address pe visit karna hai",not_covered,D3: Shifting costs should be recovered
+TKT008320,purifier,12,2025-10-22,2026-04-05 23:09,yes,filter_replacement,"cust says taste kharab aa raha, remote diagnosis se solve nahi hua, visit needed",not_covered,K1: Filters are generally consumables not parts
+TKT015741,washer,36,2026-07-25,2026-10-04 15:22,yes,door_lock,"spin ke time bahut vibration, multimeter se check kiya, drain pump reading off",covered,C8: In warranty parts issue
+TKT004742,purifier,12,2023-09-15,2025-09-25 12:35,no,installation,"pump changed under warranty, old part collected",partial,"P3, label differs from guide: Yes, if new pump is in warranty. No, if that warranty is also expired."
+TKT002652,fridge,12,2024-08-30,2025-02-24 12:19,yes,compressor,"installation galat hua tha by local mistri, warranty void?",covered,"C3, label differs from guide: Unauthorised installation damages"
+TKT001880,purifier,12,2023-04-24,2024-10-19 22:25,no,installation,"cust says taste kharab aa raha, remote diagnosis se solve nahi hua, visit needed",not_covered,D3: Filters are generally consumables not parts. Needs manual review because category and notes data mismatch
+TKT011650,AC,24,2025-10-21,2026-07-20 14:01,yes,pcb_failure,"technician late pahuncha, cust angry, cooling nahi ho raha still pending",covered,C8: Cooling is mostly gas leak or compressor failure. Needs manual review because mismatch in issue category and notes
+TKT006062,purifier,12,2025-05-20,2025-12-20 15:21,yes,pcb_failure,"site pe voltage 169V mila, stabilizer lagane bola cust ko",not_covered,"C5, label differs from guide: Stabilizer not used"
+TKT021474,AC,12,2025-11-18,2026-11-13 10:15,yes,water_leakage,"unit outside warranty by 10 days, goodwill repair possible?",covered,"C6, label differs from guide: Water leakage is probably a clogged drain pipe. No parts needs to be replaced."
+TKT003518,purifier,12,2025-04-28,2025-06-11 10:54,yes,low_flow,"warranty card nahi mila, invoice photo WhatsApp pe manga",covered,C2a then C8: Proof of purchase available
+TKT016120,AC,24,2023-06-28,2026-10-07 17:21,no,pcb_failure,"cust says remote se on nahi hota, remote diagnosis se solve nahi hua, visit needed",not_covered,D3: Parts failure.
+TKT011070,purifier,12,2025-11-20,2026-07-05 13:14,yes,pcb_failure,"cust bol raha taste kharab aa raha since last week, inspection done, RO membrane faulty",not_covered,K1: Filters are generally consumables not parts
+TKT015267,fridge,24,2026-08-13,2026-09-29 16:53,yes,pcb_failure,"compressor changed under warranty, old part collected",covered,C8: Issue category mismatch
+TKT002829,washer,24,2024-04-18,2025-03-19 06:43,yes,door_lock,"AMC expire ho gaya, chargeable visit Rs 2300 bola",covered,C7 then C8: Warranty in effect
+TKT001437,fridge,12,2024-01-27,2024-07-16 03:27,yes,noise,"AMC expire ho gaya, chargeable visit Rs 3800 bola",covered,C7 then C8: Warranty in effect
+TKT012649,fridge,24,2025-10-28,2026-08-12 15:37,yes,not_cooling,"freezer mein ice jam ho raha, multimeter se check kiya, defrost heater reading off",covered,C8: Warranty in effect
+TKT005926,washer,36,2024-11-19,2025-12-12 14:47,yes,drum_not_spinning,"PCB burnt due to voltage fluctuation, not covered as per policy?",not_covered,"C5, label differs from guide: Stabilizer not used"
+TKT015063,purifier,12,2026-09-17,2026-09-26 19:07,yes,pcb_failure,"serial no sticker missing on unit, cannot verify warranty",not_covered,C2b: Serial Number missing on product
+TKT015139,purifier,12,2025-10-06,2026-09-27 23:09,yes,pcb_failure,"RO membrane DOA aaya, naya part manga, delay 6 days",not_covered,K1: Filters are generally consumables not parts. Needs manual review because category and notes data mismatch
+TKT013210,purifier,12,2026-07-28,2026-08-24 03:45,yes,leakage,"installation galat hua tha by local mistri, warranty void?",not_covered,C3: Unauthorised installation damages
+TKT001652,purifier,12,2023-05-09,2024-09-01 05:58,no,filter_replacement,"UV lamp DOA aaya, naya part manga, delay 1 days",not_covered,K1: Filters are generally consumable not parts
+TKT003877,purifier,12,2024-07-05,2025-07-17 00:41,no,filter_replacement,"pump changed under warranty, old part collected",not_covered,"P3, label differs from guide: Warranty Null"
