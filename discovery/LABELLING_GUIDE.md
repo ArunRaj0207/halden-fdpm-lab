@@ -13,6 +13,14 @@
 | `partial` | Halden pays for the part but not the visit, or the visit but not the part (rules P1, P2). Write the split in `reason` | Partial is acceptable |
 | `needs_human_review` | The row doesn't hold enough to decide, or its facts conflict. Not for "I'm unsure of the rule": fix the rule instead | Manual review in tricky situations are neseccary. Adding more rules is ok |
 
+## Step 0: consumables (check first, in or out of warranty)
+
+| # | Rule | Label | Status |
+|---|---|---|---|
+| K1 | The fault is a consumable: a filter, RO membrane or UV lamp. Either the notes name one (including "filter light"), or `issue_category` is `filter_replacement` and the notes give no other part or cause | `not_covered` | True |
+
+Otherwise ignore `issue_category` when it doesn't match the notes: the synthetic data picks the two independently.
+
 ## Step 1: dates (already computed, don't redo)
 
 | # | Rule | Status |
@@ -36,7 +44,8 @@ P2 can't apply this round: no field or note shows an active AMC, only expired on
 | # | The notes say | Label | Status |
 |---|---|---|---|
 | C1 | Registration missing | `needs_human_review` | True |
-| C2 | Warranty card not found, or serial sticker missing | `needs_human_review` | True |
+| C2a | Warranty card not found | Ignore it: the invoice and the serial on the product hold the same facts. Keep going down the list | True |
+| C2b | Serial sticker missing on the unit, so it can't be matched to a registration | `not_covered` | True |
 | C3 | Installed by a non-Halden mechanic ("local mistri") | `not_covered` | True |
 | C4 | Physical damage: rats, or the customer opened the unit | `not_covered` | True |
 | C5 | Voltage damage, or low voltage found on site | `needs_human_review` | True |
