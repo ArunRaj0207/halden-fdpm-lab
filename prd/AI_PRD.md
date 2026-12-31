@@ -44,7 +44,7 @@ For each diagnosed ticket it suggests `covered`, `not_covered`, `partial` or `ne
 
 **Test set:** 60 hand-labelled tickets (Day 22), using `discovery/LABELLING_GUIDE.md`.
 
-**Ceiling:** Arun's agreement with himself on 30 tickets is **____%** (fill in after round 2). No model can meaningfully beat it. If it is below 85%, fix the guide before building further.
+**Ceiling:** Arun's agreement with himself on 30 tickets, a day apart, is **86.7%** (26 of 30, kappa 0.75; the true rate could be 70-95%). No model can meaningfully beat it. It only just clears the 85% gate (25 of 30 would have missed it), so the guide needs work before Day 22.
 
 ### Release gate: all must pass before agents see it
 
@@ -117,12 +117,13 @@ Not set until Day 24, when we measure tokens per ticket. Two inputs so far: Hind
 
 | Question | Who answers | By |
 |---|---|---|
-| **Gate conflict:** this PRD says 85%; the Day 28 acceptance test (AT-2) says 90% overall and 80% on ambiguous tickets. Which one holds? | Arun | Day 22 |
+| **Gate conflict:** this PRD says 85%; the Day 28 acceptance test (AT-2) says 90% overall and 80% on ambiguous tickets. Arun's own agreement is 86.7%, so 90% is above the measured ceiling. Which one holds? | Arun | Day 22 |
+| **Review is the weak label:** all 4 self-disagreements were tickets the guide sends to `needs_human_review` (voltage C5, "changed under warranty" P3); round 2 never used it. Both rules stay as review (Decided, 24 Dec). How do we make them harder to miss? Proposed: a "send to review first" check at the top of the guide | Arun | Day 22 |
 | **Missing serial:** the guide refuses when the sticker is missing (C2b); the Day 19 tests expect review when the serial is null in the record. Are these two different cases? | Arun | Day 19 |
 | Technician notes have no timestamp. Can Halden show when they were written? | Service Head | Before shadow |
 | Which AMCs are active, and which parts have their own warranty? | Service Head | Before shadow |
 | Which repairs were actually charged? Needed to turn "most possible" leakage into real leakage | Finance | Before the pilot |
-| `partial` is barely tested: round 1 has none | Arun | Day 22, add cases |
+| `partial` is untested: neither round has one | Arun | Day 22, add cases |
 
 ## Evidence
 
