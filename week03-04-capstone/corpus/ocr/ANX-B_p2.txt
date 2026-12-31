@@ -1,0 +1,22 @@
+HAL-WM-003__| washer 24 motor 60 24 24 24
+HAL-WM-004 | washer 24 motor 60 24 24° 24
+HAL-WM-005_ | washer 36 motor 60 36 36 36
+HAL-WM-006 | washer 24 motor 60 24 24 24
+HAL-WM-007_ | washer 24 motor 60 24 24 24
+HAL-WM-008 | washer 36 motor 60 36 36 36
+HAL-WM-009 — | washer 36 motor 60 36 36 36
+HAL-WM-010 | washer 36 motor 60 36 36 36
+HAL-WP-001 | purifier 12 pump 12 12 12 12
+HAL-WP-002_| purifier 12 pump - 12 12 12 12
+HAL-WP-003 | purifier 12 pump 12 12 12 12
+HAL-WP-004 | purifier 12 pump 12 12 12 12
+HAL-WP-005 | purifier 12 pump 12 12 12 12
+HAL-WP-006 | purifier 12 pump 12 12 12 12
+HAL-WP-007 - | purifier 12 pump 12 12 12 12
+HAL-WP-008 | purifier 12 pump 12 12 12 12
+HAL-WP-009 | purifier 12 pump 12 12 12 12
+HAL-WP-010 | purifier 12 pump 12 12 12 12
+
+Main part is the compressor, motor or pump.
+After the product warranty ends, only the part is free and the visit is chargeable.
+Consumables (filters, RO membranes, UV lamps) have no cover.
