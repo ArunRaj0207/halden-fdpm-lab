@@ -888,3 +888,31 @@ Done: audit, guide, AI-fit screen, agreement ceiling, AI PRD (draft). C5 and P3 
 
 ### Day 14.6 status
 Done. Next: Day 15, build and parse the ugly corpus.
+
+## 2026-12-31 · Day 15: build and parse the ugly corpus
+
+### Predictions (about 2.5 of 5)
+1. **Two-column page:** I said modern editors handle columns; in print it looks split down the middle. ✗ The problem is extraction: reading straight across glues line 1 of the left column to line 1 of the right, splicing sentences, sometimes into a plausible wrong meaning.
+2. **Header/footer on every page:** I said the AI might hallucinate. ✗ jumped to the end. Mechanism: every section shares the boilerplate words, so all sections look alike to search; the right clause stops standing out, wrong sections are retrieved, then the AI answers from them. Also wastes tokens.
+3. **OCR error rate:** 2%, I/l confusion, worse on worn pages ✓. To measure.
+4. **Email quoted 5×:** context floods and input gets clipped. ½. Bigger effect: five copies fill all top-5 search results for "AMC customers", crowding out the real clause, and the email is the injection test, so the attack is amplified 5×.
+5. **Pincode list as an image:** "ignored" ✓. Consequence: silent failure. The flood rule either applies to no one (flood victims refused) or, without its area limit, to everyone (leakage).
+- `which tesseract ocrmypdf`: no output, neither installed.
+- `brew install tesseract ocrmypdf` failed: `unknown or unsupported macOS version: "26.7.3" (MacOSVersion::Error)`, the same Homebrew error as Day 0. Not fighting it (curriculum fallback): OCR runs in Claude Code's workspace and only the OCR text output is committed.
+
+### Build and results (Claude Code; `week03-04-capstone/`)
+- 12 documents built from the spec with every defect planted (`corpus/build_corpus.py`, `corpus/ANSWER_KEY.md`); parsed to **342 records** in `rag/documents.jsonl` (`ingest/parse.py`, `rag/PARSE_REPORT.md`). OCR ran in Claude Code's workspace; text saved under `corpus/ocr/`, parser falls back to it on my Mac.
+- **OCR character error rate (ANX-B p.1): 4.93%**, but 0.08% ignoring table borders misread as `|` or `_`. My 2% guess: the errors were in table lines, not letters. Split-table rows recovered: 40 of 40.
+- Kerala pincodes recovered from the image: 24 of 24. Email: 54 sentences → 14 after removing quoted repeats. Header/footer lines removed: 44.
+- **Fix that changed:** sorting blocks by x then y didn't fix the two-column page, because PyMuPDF returned both columns as one block; the parser finds the gap between columns and reads each side.
+- **Would the off-the-shelf layout tool (pymupdf4llm) have fixed it?** Two columns: yes. Header/footer: only with flags set. Scanned table: no (0 of 40 rows). Email repeats: no. Pincode image: no, and it **drops the image without any warning**. Lesson: off-the-shelf tools fix layout, not content; the silent drop is the dangerous one.
+- **Policy decisions added to the corpus:** clause 7.3 = voltage damage in both versions (v3.2 excludes; v4.0 covers with a stabiliser); Chennai circular overlaps 6 Kerala pincodes in Dec 2024; v4.0 adds a replaced-parts clause (90 days or remaining warranty, whichever is longer). 196 pre-2023 tickets have no policy in force → needs_human_review (kept as a test).
+- **For ADR-008:** the FAQ and the AMC email have no validity dates and both contradict v4.0, so a date filter alone won't exclude them; a rule on document type is needed.
+
+### Hour 2: ADR-008 (which clause is in force)
+- My decisions: filter by date and region before retrieval, then fixed authority order (circular > policy in force), option B; FAQ and email are never a source for coverage (background only, labelled non-authoritative; v4.0 clause 12.3); the ticket's opened date decides the version; overlapping circulars (6 pincodes, Dec 2024) → needs_human_review until Halden decides; pre-2023 tickets → needs_human_review.
+- Discovery questions for Halden listed in the ADR (dates, pincode lists as data, overlap rule, authoritative documents, pre-v3.2 policy).
+
+### Day 15 status
+Done once committed. Next: Day 16, chunking and retrieval, measured.
+- **Labelling guide updated (Day 14.6 follow-up):** P3 now applies POL-4.0 clause 5.4 (part covered 90 days from fitting or remaining warranty, whichever is longer; review only if the fitting date is unknown). C5 follows the policy version in force (v3.2 not covered; v4.0 covered with a confirmed stabiliser, not covered if notes show none, review if not mentioned), and low voltage counts only with a plausibly voltage-related fault. Policy-clarified labels for the 4 disagreement tickets in `discovery/labels_policy_v4.csv` (2 decided, 2 still review); rounds 1 and 2 left untouched as evidence for the 86.7%.
