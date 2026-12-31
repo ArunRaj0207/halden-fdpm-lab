@@ -1,0 +1,5 @@
+ticket_id,round1,round2,policy_v4_label,rule,reason
+TKT004742,needs_human_review,not_covered,not_covered,P3,"Clause 5.4: even the longest possible 90-day part cover had ended by the ticket date"
+TKT003877,needs_human_review,not_covered,needs_human_review,P3,"Clause 5.4 needs the part's fitting date, which is missing"
+TKT006062,needs_human_review,not_covered,not_covered,C5,"PCB failure with 169V on site; 'stabilizer lagane bola' means none installed; v4.0 clause 7.3 excludes"
+TKT005926,needs_human_review,covered,needs_human_review,C5,"PCB burnt by voltage fluctuation; stabiliser not mentioned; v4.0 clause 7.3 turns on it"
