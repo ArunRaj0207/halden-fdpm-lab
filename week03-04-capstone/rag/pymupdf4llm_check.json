@@ -1,0 +1,14 @@
+{
+ "version": "2.3",
+ "a_clauses_whole_in_order": "6 of 6",
+ "a_in_order": true,
+ "b_lines_left_default": 44,
+ "b_lines_left_options": 0,
+ "b_clauses_kept_options": "46 of 46",
+ "c_skus_found": 0,
+ "c_rows_right": 0,
+ "d_key_sentence_count": 6,
+ "e_pincodes": 0,
+ "f_fault_rows_right": 13,
+ "f_fault_rows": 36
+}
