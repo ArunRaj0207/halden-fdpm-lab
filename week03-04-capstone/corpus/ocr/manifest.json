@@ -1,0 +1,12 @@
+{
+ "tesseract": "tesseract 5.3.4",
+ "ocrmypdf": "17.16.1",
+ "page_segmentation": {
+  "ANX-B": "4",
+  "CIR-KL-2024-07_pincodes": "6"
+ },
+ "sources": {
+  "ANX-B": "dcdd604a5b8e6a4cfa11a9efa0b5b59d1ee27b35f4a5ee5b2e83bf0a79e3db2f",
+  "CIR-KL-2024-07_pincodes": "8d14360b09278975c0a591ddc495d749674d37529452d807baf6d231d45959a2"
+ }
+}
