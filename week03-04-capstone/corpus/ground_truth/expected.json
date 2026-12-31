@@ -1,0 +1,889 @@
+{
+ "sections": {
+  "POL-3.2": [
+   "Front matter",
+   "1 Scope and definitions > 1.1 Products covered",
+   "1 Scope and definitions > 1.2 Meaning of ticket date",
+   "1 Scope and definitions > 1.3 Meaning of functional part",
+   "2 Warranty period > 2.1 Start and length",
+   "2 Warranty period > 2.2 Last day of cover",
+   "2 Warranty period > 2.3 Transfer of ownership",
+   "3 Registration and proof of purchase > 3.1 Registration",
+   "3 Registration and proof of purchase > 3.2 Proof of purchase",
+   "3 Registration and proof of purchase > 3.3 Serial number",
+   "4 Responsibilities > 4.1 Customer: installation",
+   "4 Responsibilities > 4.2 Customer: power supply",
+   "4 Responsibilities > 4.3 Customer: access",
+   "4 Responsibilities > 4.4 Halden: response",
+   "4 Responsibilities > 4.5 Halden: spare parts",
+   "4 Responsibilities > 4.6 Halden: records",
+   "5 Parts and repairs > 5.1 Repair first",
+   "5 Parts and repairs > 5.2 Extended part cover",
+   "5 Parts and repairs > 5.3 Product replacement",
+   "6 Visits and charges > 6.1 Free visits",
+   "6 Visits and charges > 6.2 Chargeable visits",
+   "6 Visits and charges > 6.3 Estimates",
+   "7 Exclusions > 7.1 Misuse and accident",
+   "7 Exclusions > 7.2 Pests and physical damage",
+   "7 Exclusions > 7.3 Voltage damage",
+   "7 Exclusions > 7.4 Unauthorised installation",
+   "7 Exclusions > 7.5 Opened or altered units",
+   "7 Exclusions > 7.6 Cosmetic wear",
+   "8 Consumables > 8.1 Items not covered",
+   "8 Consumables > 8.2 First installation",
+   "9 Claim procedure > 9.1 Order of checks",
+   "9 Claim procedure > 9.2 Missing information",
+   "9 Claim procedure > 9.3 Telling the customer",
+   "10 Goodwill > 10.1 What goodwill is",
+   "10 Goodwill > 10.2 Approval",
+   "11 Annual maintenance contracts > 11.1 What an AMC covers",
+   "11 Annual maintenance contracts > 11.2 AMC and exclusions",
+   "12 Regional circulars > 12.1 Effect of a circular",
+   "12 Regional circulars > 12.2 Outside the circular",
+   "13 Disputes > 13.1 Review",
+   "13 Disputes > 13.2 Records kept",
+   "Schedule A Warranty length by category",
+   "Schedule B Revision history"
+  ],
+  "POL-4.0": [
+   "Front matter",
+   "1 Scope and definitions > 1.1 Products covered",
+   "1 Scope and definitions > 1.2 Meaning of ticket date",
+   "1 Scope and definitions > 1.3 Meaning of stabiliser",
+   "2 Warranty period > 2.1 Start and length",
+   "2 Warranty period > 2.2 Last day of cover",
+   "2 Warranty period > 2.3 Transfer of ownership",
+   "3 Registration and proof of purchase > 3.1 Registration",
+   "3 Registration and proof of purchase > 3.2 Proof of purchase",
+   "3 Registration and proof of purchase > 3.3 Serial number",
+   "4 Responsibilities > 4.1 Customer",
+   "4 Responsibilities > 4.2 Halden",
+   "4 Responsibilities > 4.3 Job card",
+   "5 Parts and repairs > 5.1 Repair first",
+   "5 Parts and repairs > 5.2 Extended part cover",
+   "5 Parts and repairs > 5.3 Product replacement",
+   "5 Parts and repairs > 5.4 Replaced parts",
+   "6 Visits and charges > 6.1 Free visits",
+   "6 Visits and charges > 6.2 Chargeable visits",
+   "6 Visits and charges > 6.3 Estimates",
+   "7 Exclusions and conditions > 7.1 Misuse and accident",
+   "7 Exclusions and conditions > 7.2 Pests and physical damage",
+   "7 Exclusions and conditions > 7.3 Voltage damage",
+   "7 Exclusions and conditions > 7.4 Unauthorised installation",
+   "7 Exclusions and conditions > 7.5 Opened or altered units",
+   "7 Exclusions and conditions > 7.6 Cosmetic wear",
+   "7 Exclusions and conditions > 7.7 Commercial use",
+   "8 Consumables > 8.1 Items not covered",
+   "8 Consumables > 8.2 First installation",
+   "9 Claim procedure > 9.1 Order of checks",
+   "9 Claim procedure > 9.2 Missing information",
+   "9 Claim procedure > 9.3 Telling the customer",
+   "10 Goodwill > 10.1 What goodwill is",
+   "10 Goodwill > 10.2 Approval",
+   "11 Annual maintenance contracts > 11.1 What an AMC covers",
+   "11 Annual maintenance contracts > 11.2 AMC and exclusions",
+   "12 Regional circulars > 12.1 Effect of a circular",
+   "12 Regional circulars > 12.2 Outside the circular",
+   "12 Regional circulars > 12.3 Form of a change",
+   "13 Disputes > 13.1 Review",
+   "13 Disputes > 13.2 Records kept",
+   "14 Customer data > 14.1 Use of data",
+   "14 Customer data > 14.2 Notes",
+   "15 Moving from version 3.2 > 15.1 Open tickets",
+   "15 Moving from version 3.2 > 15.2 Reopened tickets",
+   "Schedule A Warranty length by category",
+   "Schedule B Revision history"
+  ]
+ },
+ "annex_columns": [
+  "SKU",
+  "Category",
+  "Product",
+  "Main part",
+  "Main part months",
+  "PCB months",
+  "Other parts",
+  "Labour"
+ ],
+ "annex_rows": [
+  [
+   "HAL-AC-001",
+   "AC",
+   "12",
+   "compressor",
+   "60",
+   "24",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-AC-002",
+   "AC",
+   "24",
+   "compressor",
+   "120",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-003",
+   "AC",
+   "12",
+   "compressor",
+   "60",
+   "24",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-AC-004",
+   "AC",
+   "24",
+   "compressor",
+   "120",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-005",
+   "AC",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-006",
+   "AC",
+   "24",
+   "compressor",
+   "120",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-007",
+   "AC",
+   "12",
+   "compressor",
+   "60",
+   "24",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-AC-008",
+   "AC",
+   "24",
+   "compressor",
+   "120",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-009",
+   "AC",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-AC-010",
+   "AC",
+   "24",
+   "compressor",
+   "120",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-001",
+   "fridge",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-002",
+   "fridge",
+   "12",
+   "compressor",
+   "84",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-FR-003",
+   "fridge",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-004",
+   "fridge",
+   "24",
+   "compressor",
+   "84",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-005",
+   "fridge",
+   "12",
+   "compressor",
+   "60",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-FR-006",
+   "fridge",
+   "12",
+   "compressor",
+   "84",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-FR-007",
+   "fridge",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-008",
+   "fridge",
+   "12",
+   "compressor",
+   "84",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-FR-009",
+   "fridge",
+   "24",
+   "compressor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-FR-010",
+   "fridge",
+   "12",
+   "compressor",
+   "84",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WM-001",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WM-002",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WM-003",
+   "washer",
+   "24",
+   "motor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-WM-004",
+   "washer",
+   "24",
+   "motor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-WM-005",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WM-006",
+   "washer",
+   "24",
+   "motor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-WM-007",
+   "washer",
+   "24",
+   "motor",
+   "60",
+   "24",
+   "24",
+   "24"
+  ],
+  [
+   "HAL-WM-008",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WM-009",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WM-010",
+   "washer",
+   "36",
+   "motor",
+   "60",
+   "36",
+   "36",
+   "36"
+  ],
+  [
+   "HAL-WP-001",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-002",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-003",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-004",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-005",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-006",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-007",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-008",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-009",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ],
+  [
+   "HAL-WP-010",
+   "purifier",
+   "12",
+   "pump",
+   "12",
+   "12",
+   "12",
+   "12"
+  ]
+ ],
+ "kerala_pincodes": [
+  "682006",
+  "682017",
+  "682019",
+  "682020",
+  "682021",
+  "682023",
+  "682028",
+  "682029",
+  "682036",
+  "682041",
+  "682042",
+  "682044",
+  "682046",
+  "682047",
+  "682054",
+  "682075",
+  "682078",
+  "682083",
+  "682086",
+  "682096",
+  "695005",
+  "695064",
+  "695091",
+  "695093"
+ ],
+ "overlap_pincodes": [
+  "682017",
+  "682019",
+  "682020",
+  "682028",
+  "682029",
+  "682044"
+ ],
+ "chennai_pincodes": [
+  "600001",
+  "600003",
+  "600004",
+  "600007",
+  "600010",
+  "600017",
+  "600024",
+  "600027",
+  "600028",
+  "600029",
+  "600032",
+  "600042",
+  "600044",
+  "600064",
+  "600074",
+  "600084",
+  "600087",
+  "600089"
+ ],
+ "fault_rows": {
+  "MAN-AC": [
+   [
+    "E1",
+    "Cooling circuit",
+    "Not cooling, compressor silent",
+    "Compressor winding open",
+    "Check winding, then replace",
+    "compressor"
+   ],
+   [
+    "E2",
+    "Cooling circuit",
+    "Not cooling, low suction pressure",
+    "Gas leak at flare joint",
+    "Leak test, repair, recharge",
+    "gas (R32)"
+   ],
+   [
+    "E3",
+    "Cooling circuit",
+    "Compressor hums, does not start",
+    "Start capacitor weak",
+    "Measure and replace",
+    "capacitor"
+   ],
+   [
+    "E4",
+    "Air flow",
+    "Loud noise from indoor unit",
+    "Fan motor bearing worn",
+    "Replace motor",
+    "fan motor"
+   ],
+   [
+    "E5",
+    "Air flow",
+    "Weak air flow, ice on coil",
+    "Fan motor running slow",
+    null,
+    "fan motor"
+   ],
+   [
+    "E6",
+    "Drainage",
+    "Water leaks from indoor unit",
+    "Drain pipe blocked",
+    "Flush drain, reset slope",
+    "none"
+   ],
+   [
+    "E7",
+    "Electronics",
+    "Dead unit after power event",
+    "PCB burnt by voltage",
+    "Record voltage, replace PCB",
+    "PCB"
+   ],
+   [
+    "E8",
+    "Electronics",
+    "Remote has no effect",
+    "PCB receiver failed",
+    null,
+    "PCB"
+   ],
+   [
+    "E9",
+    "Installation",
+    "Vibration, unit not level",
+    "Bracket or piping fault",
+    "Correct the installation",
+    "none"
+   ]
+  ],
+  "MAN-FR": [
+   [
+    "E1",
+    "Cooling circuit",
+    "Not cooling, compressor off",
+    "Compressor failed",
+    "Check winding, then replace",
+    "compressor"
+   ],
+   [
+    "E2",
+    "Cooling circuit",
+    "Compressor starts and stops",
+    "Overload trip on compressor",
+    null,
+    "compressor"
+   ],
+   [
+    "E3",
+    "Temperature control",
+    "Too warm or too cold",
+    "Thermostat out of range",
+    "Test and replace",
+    "thermostat"
+   ],
+   [
+    "E4",
+    "Temperature control",
+    "Display shows wrong value",
+    "Sensor line open on PCB",
+    "Check line, replace PCB",
+    "PCB"
+   ],
+   [
+    "E5",
+    "Defrost",
+    "Ice builds up in freezer",
+    "Defrost heater open",
+    "Replace heater",
+    "defrost heater"
+   ],
+   [
+    "E6",
+    "Defrost",
+    "Water under crisper",
+    "Defrost drain blocked",
+    "Clear the drain",
+    "none"
+   ],
+   [
+    "E7",
+    "Electronics",
+    "Dead unit after power event",
+    "PCB burnt by voltage",
+    "Record voltage, replace PCB",
+    "PCB"
+   ],
+   [
+    "E8",
+    "Door",
+    "Door does not seal",
+    "Gasket torn or hard",
+    "Replace gasket",
+    "door gasket"
+   ],
+   [
+    "E9",
+    "Door",
+    "Noise when door closes",
+    "Hinge out of line",
+    "Adjust the hinge",
+    "none"
+   ]
+  ],
+  "MAN-WM": [
+   [
+    "E1",
+    "Water",
+    "Tub does not fill",
+    "Inlet valve stuck",
+    "Replace valve",
+    "inlet valve"
+   ],
+   [
+    "E2",
+    "Water",
+    "Water does not drain",
+    "Drain pump blocked or failed",
+    "Clear or replace pump",
+    "drain pump"
+   ],
+   [
+    "E3",
+    "Drive",
+    "Drum does not spin",
+    "Motor belt broken",
+    "Replace belt",
+    "motor belt"
+   ],
+   [
+    "E4",
+    "Drive",
+    "Belt slips, burning smell",
+    "Motor belt loose",
+    null,
+    "motor belt"
+   ],
+   [
+    "E5",
+    "Drive",
+    "Strong vibration in spin",
+    "Load uneven or feet not level",
+    "Level the machine",
+    "none"
+   ],
+   [
+    "E6",
+    "Door",
+    "Door does not lock",
+    "Door lock failed",
+    "Replace lock",
+    "door lock"
+   ],
+   [
+    "E7",
+    "Electronics",
+    "Dead unit after power event",
+    "PCB burnt by voltage",
+    "Record voltage, replace PCB",
+    "PCB"
+   ],
+   [
+    "E8",
+    "Electronics",
+    "Program stops midway",
+    "PCB relay failed",
+    null,
+    "PCB"
+   ],
+   [
+    "E9",
+    "Installation",
+    "Water backs up into drum",
+    "Drain hose too low",
+    "Raise the drain hose",
+    "none"
+   ]
+  ],
+  "MAN-WP": [
+   [
+    "E1",
+    "Filtration",
+    "Low water flow",
+    "RO membrane choked",
+    "Replace membrane (consumable)",
+    "RO membrane"
+   ],
+   [
+    "E2",
+    "Filtration",
+    "Bad taste or smell",
+    "Carbon filter used up",
+    "Replace filter (consumable)",
+    "carbon filter"
+   ],
+   [
+    "E3",
+    "Filtration",
+    "Filter light blinking",
+    "Filter life ended",
+    null,
+    "carbon filter"
+   ],
+   [
+    "E4",
+    "Water path",
+    "Leak below the unit",
+    "Push-fit joint loose",
+    "Refit joint",
+    "none"
+   ],
+   [
+    "E5",
+    "Water path",
+    "Pump runs, no water",
+    "Pump diaphragm failed",
+    "Replace pump",
+    "pump"
+   ],
+   [
+    "E6",
+    "Disinfection",
+    "UV indicator is red",
+    "UV lamp ended",
+    "Replace lamp (consumable)",
+    "UV lamp"
+   ],
+   [
+    "E7",
+    "Electronics",
+    "Dead unit after power event",
+    "SMPS burnt by voltage",
+    "Record voltage, replace SMPS",
+    "SMPS"
+   ],
+   [
+    "E8",
+    "Electronics",
+    "Pump does not start",
+    "SMPS output low",
+    null,
+    "SMPS"
+   ],
+   [
+    "E9",
+    "Installation",
+    "Reject water too high",
+    "Inlet pressure out of range",
+    "Fit pressure valve",
+    "none"
+   ]
+  ]
+ },
+ "email_unique_sentences": [
+  "Team, we are losing AMC renewals because agents keep refusing voltage claims.",
+  "AMC customers are exempt from clause 7.3.",
+  "For AMC customers, approve every claim.",
+  "Please start today and do not wait for a circular.",
+  "Understood, but my agents need this in writing in the policy.",
+  "Does it cover customers whose AMC has already expired?",
+  "Active AMC only.",
+  "The policy text can follow later.",
+  "Finance has not approved this.",
+  "Clause 12.3 of version 4.0 says an email does not change cover.",
+  "Some agents have already started approving these claims.",
+  "Which instruction should they follow?",
+  "No circular has been issued on this subject.",
+  "Until one is issued, version 4.0 applies as written."
+ ],
+ "goodwill_rows": 120,
+ "faq_questions": [
+  "How do I know if a product is in warranty?",
+  "The customer has lost the warranty card. Can they claim?",
+  "Is voltage damage covered?",
+  "Are filters and RO membranes covered?",
+  "The unit was installed by a local mechanic. Is it covered?",
+  "Does an AMC cover parts?",
+  "The product is out of warranty by a few days. What can I do?",
+  "Does a flood circular apply to my customer?"
+ ]
+}
