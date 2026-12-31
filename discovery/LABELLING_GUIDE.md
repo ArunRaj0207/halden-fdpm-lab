@@ -35,7 +35,7 @@ Otherwise ignore `issue_category` when it doesn't match the notes: the synthetic
 |---|---|---|---|
 | P1 | A replacement part was itself faulty ("DOA aaya"). Parts carry their own warranty | `partial`: part covered, visit not | True |
 | P2 | An AMC is active | `partial`: visit covered, part not | True |
-| P3 | A part was "changed under warranty", but the dates say out | `needs_human_review`: the part may have its own warranty, but the row can't prove it | True |
+| P3 | A part was "changed under warranty", but the product is now out of warranty | Apply POL-4.0 clause 5.4: the replaced part is covered for 90 days from fitting or the remaining product warranty, whichever is longer (not consumables). Within that cover → `covered` (part free; visit chargeable once the product warranty has ended); outside it → `not_covered`; fitting date unknown → `needs_human_review` | Confirmed 2026-12-31 (Day 15) |
 
 P2 can't apply this round: no field or note shows an active AMC, only expired ones. Part warranties aren't in the data either, so P1 relies on the note until Annex B exists (Day 15).
 
@@ -48,14 +48,14 @@ P2 can't apply this round: no field or note shows an active AMC, only expired on
 | C2b | Serial sticker missing on the unit, so it can't be matched to a registration | `not_covered` | True |
 | C3 | Installed by a non-Halden mechanic ("local mistri") | `not_covered` | True |
 | C4 | Physical damage: rats, or the customer opened the unit | `not_covered` | True |
-| C5 | Voltage damage, or low voltage found on site | `needs_human_review` | True |
+| C5 | Voltage damage, or low voltage found on site **with a fault plausibly caused by voltage** (e.g. PCB or compressor failure) | Follow the policy version in force on the ticket's opened date. v3.2 → `not_covered`. v4.0 clause 7.3 → `covered` if a stabiliser is confirmed; `not_covered` if the notes show none (e.g. "stabilizer lagane bola": the customer was told to fit one); `needs_human_review` if not mentioned. Low voltage next to an unrelated fault doesn't change cover | Confirmed 2026-12-31 (Day 15) |
 | C6 | The note says out of warranty, but the dates say in | Ignore the note: the computed dates win. Keep going down the list | True |
 | C7 | "AMC expire ho gaya" (the paid service contract ended) | Ignore it: the AMC is separate from the warranty | True |
 | C8 | None of the above | `covered` | True |
 
-**Why C5 goes to review:** policy v3.2 excludes voltage damage; v4.0 (from 1 Apr 2025) covers it if a stabiliser is installed. The row doesn't say which policy applies or whether a stabiliser was there. Revisit once the policy documents exist (Day 15).
+**Why C5 goes to review:** policy v3.2 excludes voltage damage; v4.0 (from 1 Apr 2025) covers it if a stabiliser is installed. The row doesn't say which policy applies or whether a stabiliser was there. Settled on Day 15 by the policy documents: see C5 above.
 
-**Apply C3, C4 and C5 as written this round:** bad installation or damage excludes the whole claim, and low voltage found on site counts the same as voltage damage.
+**Apply C3, C4 and C5 as written this round:** bad installation or damage excludes the whole claim, and low voltage found on site counts the same as voltage damage. (Rounds 1-2 only; from Day 15, C5 applies only when the fault is plausibly voltage-related.)
 
 ## How to label
 
