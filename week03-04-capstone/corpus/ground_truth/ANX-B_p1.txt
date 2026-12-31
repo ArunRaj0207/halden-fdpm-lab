@@ -1,0 +1,27 @@
+Annex B: Parts coverage matrix
+Document: ANX-B Version: 1.0 Effective from: 1 January 2023
+All figures are months from the purchase date. Applies to all regions.
+SKU Category Product Main part Main part PCB Other Labour
+months months months months months
+HAL-AC-001 AC 12 compressor 60 24 12 12
+HAL-AC-002 AC 24 compressor 120 24 24 24
+HAL-AC-003 AC 12 compressor 60 24 12 12
+HAL-AC-004 AC 24 compressor 120 24 24 24
+HAL-AC-005 AC 24 compressor 60 24 24 24
+HAL-AC-006 AC 24 compressor 120 24 24 24
+HAL-AC-007 AC 12 compressor 60 24 12 12
+HAL-AC-008 AC 24 compressor 120 24 24 24
+HAL-AC-009 AC 24 compressor 60 24 24 24
+HAL-AC-010 AC 24 compressor 120 24 24 24
+HAL-FR-001 fridge 24 compressor 60 24 24 24
+HAL-FR-002 fridge 12 compressor 84 12 12 12
+HAL-FR-003 fridge 24 compressor 60 24 24 24
+HAL-FR-004 fridge 24 compressor 84 24 24 24
+HAL-FR-005 fridge 12 compressor 60 12 12 12
+HAL-FR-006 fridge 12 compressor 84 12 12 12
+HAL-FR-007 fridge 24 compressor 60 24 24 24
+HAL-FR-008 fridge 12 compressor 84 12 12 12
+HAL-FR-009 fridge 24 compressor 60 24 24 24
+HAL-FR-010 fridge 12 compressor 84 12 12 12
+HAL-WM-001 washer 36 motor 60 36 36 36
+HAL-WM-002 washer 36 motor 60 36 36 36
