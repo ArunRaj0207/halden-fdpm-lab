@@ -53,3 +53,25 @@ Notes are available at the decision moment, so they count as usable here.
 - **Notes can contradict the dates.** 527 diagnosed tickets have a note saying the unit is outside warranty; by the dates, 419 of them (79.5%) are in warranty.
 
 <!-- agreement results below: written by agreement.py, kept by data_audit.py -->
+
+## Self-agreement (2026-12-24)
+
+- **Agreement: 86.7%** (26 of 30). With only 30 tickets, the true rate could plausibly be 70-95%.
+- **Cohen's kappa: 0.75** (agreement beyond chance; 1 is perfect, 0 is chance).
+- A model scored against these labels cannot meaningfully beat this agreement rate.
+
+| Label | Round 1 | Round 2 |
+|---|---|---|
+| covered | 10 | 11 |
+| not_covered | 16 | 19 |
+| partial | 0 | 0 |
+| needs_human_review | 4 | 0 |
+
+### Disagreements (4)
+
+| Ticket | In warranty | Notes | Round 1 | Round 1 reason | Round 2 | Round 2 reason |
+|---|---|---|---|---|---|---|
+| TKT003877 | no | pump changed under warranty, old part collected | needs_human_review | P3: part changed under warranty, but the dates say out | not_covered | P3 (rule matched from notes) |
+| TKT004742 | no | pump changed under warranty, old part collected | needs_human_review | P3: Yes, if new pump is in warranty. No, if that warranty is also expired. | not_covered | P3 (rule matched from notes) |
+| TKT005926 | yes | PCB burnt due to voltage fluctuation, not covered as per policy? | needs_human_review | C5: Stabilizer not used | covered | C5 (rule matched from notes) |
+| TKT006062 | yes | site pe voltage 169V mila, stabilizer lagane bola cust ko | needs_human_review | C5: Stabilizer not used | not_covered | C5 (rule matched from notes) |
