@@ -881,3 +881,10 @@ Done: audit, guide, AI-fit screen, agreement ceiling, AI PRD (draft). C5 and P3 
 - I made every decision in both rounds; in round 2 an AI tool picked the guide's rule code for my decisions.
 - Both rounds were labelled on 23 Dec, about 1.5 hours apart, not a day apart, so memory may have pushed agreement up.
 - **All 4 disagreements sit on two guide rules:** P3 (a part replaced under warranty on a product now out of warranty: does the replacement part's warranty count?) and C5 (voltage damage, with or without a stabiliser). These are the boundary cases where humans waver, so the AI will too: tighten their wording in `LABELLING_GUIDE.md` and make them golden-set cases on Day 22.
+
+### Hour 2: AI PRD (`prd/TRIAGE_COPILOT_PRD.md`)
+- My decisions: target decisions **within 24 hours (max)** vs 2.6 days today; **release gate 85%** coverage accuracy (below my 86.7% self-agreement) + zero hard-rule violations; **suggest only**, agent approves; when unsure, **"needs review" + why + evidence**, no suggested decision; kill criteria: live accuracy < 80% at end of week 2, any hard-rule violation reaching a customer, overrides > 30% after week 1, cost > 2× budget; guardrail: weekly audited error rate; cost budget ₹2/ticket provisional until Day 24.
+- Conflicts to resolve later: the Capstone acceptance test AT-2 says ≥ 90%, my gate says 85%; revisit on Day 22 once disagreements are settled. "24 hours max" fails on a single slow ticket, so the PRD also reports the share within 24 h.
+
+### Day 14.6 status
+Done. Next: Day 15, build and parse the ugly corpus.
