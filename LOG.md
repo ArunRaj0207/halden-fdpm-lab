@@ -854,3 +854,30 @@ Done. Next: Day 14.6, the AI PRD and discovery for AI.
 2. **Self-agreement on 30 tickets, a day apart:** I predict 85-95%. To measure.
 3. **A model at 90% vs my 80% self-agreement:** "something is wrong with the test" ✓ (a leak or a too-easy test).
 4. **Basis for "covered":** I said a flat 12-month baseline. ✗ Each product has its own warranty_months (12-36 in the product table), so a flat 12 mislabels long-warranty products. And date alone isn't coverage: cause matters (installation by a local mechanic, voltage damage). Split: in-warranty = code (from warranty_months); does the cause count = my judgement, from a written labelling guide.
+
+### Self-agreement result (2026-12-24)
+- **86.7% (26 of 30), kappa 0.75**, rounds a day apart. Prediction 2 (85-95%) ✓, at the low end. With 30 tickets the true rate could be 70-95%.
+- **All 4 disagreements are tickets the guide sends to review** (voltage C5 ×2, "changed under warranty" P3 ×2). I never used `needs_human_review` in round 2.
+- **How round 1 was made:** my first pass followed the guide on 16 of 30. I then changed the guide (consumables, missing card and serial, dates beat notes) and revised 7 rows, so this measures how consistently I apply the final guide, not my first instinct.
+- **Practice round:** I first did round 2 about an hour after round 1. Too soon, so I set it aside (`labels_round2_practice.csv`) and redid it the next day.
+- **Rule numbers in round 2** were matched by Claude from the notes, not written by me.
+
+### Lessons
+- Clear cases are easy to label consistently; the review cases are not, and review is the copilot's safety net.
+- A 90% gate sits above my own consistency. Fix the guide before raising the gate.
+
+### Day 14.6 status
+Done: audit, guide, AI-fit screen, agreement ceiling, AI PRD (draft). C5 and P3 stay as review. Next: Day 15, the ugly corpus.
+
+## 2026-12-24 · Day 15: build and parse the ugly corpus
+
+### Predictions
+1. **Worst-parsing document:** the service manuals (merged cells in the fault-code tables). To check in the parse report.
+2. **OCR character error rate on Annex B:** under 1%. To measure against one hand-typed page.
+3. **Wrong policy version cited** on voltage tickets with both versions searchable and no date filter: 30-60%. To measure on Day 18.
+
+### Label-noise ceiling (30 tickets labelled twice)
+- **Agreement 86.7% (26 of 30), Cohen's kappa 0.75.** My prediction 85-95% ✓. With 30 tickets the true rate could be 70-95%. Any model scored against these labels can't meaningfully be shown to beat this.
+- I made every decision in both rounds; in round 2 an AI tool picked the guide's rule code for my decisions.
+- Both rounds were labelled on 23 Dec, about 1.5 hours apart, not a day apart, so memory may have pushed agreement up.
+- **All 4 disagreements sit on two guide rules:** P3 (a part replaced under warranty on a product now out of warranty: does the replacement part's warranty count?) and C5 (voltage damage, with or without a stabiliser). These are the boundary cases where humans waver, so the AI will too: tighten their wording in `LABELLING_GUIDE.md` and make them golden-set cases on Day 22.
